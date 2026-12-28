@@ -1,0 +1,14 @@
+/Library/
+/Temp/
+/Logs/
+/UserSettings/
+/Build*/
+*.log
+*.csproj.user
+/.idea/
+/.vs/
+/*.sln*
+/*.csproj
+/ProjectSettings/*
+!/ProjectSettings/ProjectVersion.txt
+.env*

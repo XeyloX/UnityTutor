@@ -1,0 +1,360 @@
+{
+  "schema": "tutor-release-manifest-1",
+  "package": "com.tutorstudy.editor",
+  "channel": "private-development",
+  "publicRegistryPublished": false,
+  "releases": [
+    {
+      "version": "1.5.4",
+      "commit": "d436d5ee0d1656a9210619f0dac8d67aa0d5d829",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.5.4.tgz",
+      "bytes": 81618,
+      "sha256": "0e99086ed819ff631219fa3a140e224c66a19e391e15258b390c19f61a611dcd",
+      "milestone": "Stage A reliability baseline"
+    },
+    {
+      "version": "1.6.0",
+      "commit": "d894e99e1e62578623b028a5a6ec474d7428748a",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.0.tgz",
+      "bytes": 94599,
+      "sha256": "b48f6ddbc6687cde67baef3e54e31a35f5c4f0b3423aacd3dca05867b8639665",
+      "milestone": "Input and camera diagnostics"
+    },
+    {
+      "version": "1.6.1",
+      "commit": "42af834ef03d4ceb48adcb2c3ee7a5b98931b685",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.1.tgz",
+      "bytes": 100317,
+      "sha256": "e8d83483333b731380a3b83b227901b1d1c26817010fb696855226f2044321c6",
+      "milestone": "Structured diagnostic evidence"
+    },
+    {
+      "version": "1.6.2",
+      "commit": "e6fc2e1c68137da0293ef344a0a0734452ff61eb",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.2.tgz",
+      "bytes": 102551,
+      "sha256": "b64812252a4b369506e1e92cb8f08bdb8eafff3c117e8d845041626e702d5dbe",
+      "milestone": "Collaboration safety capabilities"
+    },
+    {
+      "version": "1.6.3",
+      "commit": "6241a6335e6b1d2423782fbaf9e96b81328b0f3f",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.3.tgz",
+      "bytes": 111933,
+      "sha256": "cdd81e2b7865d425e97e33ac96a9e1924154cff9ea2b04a855205516ae1d9d46",
+      "milestone": "Unity-wide project settings inspection"
+    },
+    {
+      "version": "1.6.4",
+      "commit": "bf0b874153a293f6bb1a187ce4ffce1ba5a40879",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.4.tgz",
+      "bytes": 117279,
+      "sha256": "e4a3f4c17a38bd51e8f5b0872d034092cf3ebf8ba724c27d609937da27a92d8c",
+      "milestone": "Performance inspection capabilities"
+    },
+    {
+      "version": "1.6.5",
+      "commit": "827a533e7c48cad43a53e23b95c832fe40120c7d",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.5.tgz",
+      "bytes": 124288,
+      "sha256": "e6295e9c4e139ebd1d71ffc08e2c58742b01b0c19f018ee3420c18b825ae6aae",
+      "milestone": "Unity-wide Editor diagnostics inspection"
+    },
+    {
+      "version": "1.6.6",
+      "commit": "4269f682fe839009bcef998aab089800c22cc9d4",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.6.6.tgz",
+      "bytes": 128519,
+      "sha256": "4b6da20848e8c6893a7981e0e4f101cc0aed7fc71ebc64facb5c2e0936a7f9b5",
+      "milestone": "Unity-wide subsystem adapters"
+    },
+    {
+      "version": "1.7.0",
+      "commit": "6ebbebe80d4e1b1ca812ee1f3b9cbe0fa9c896d1",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.7.0.tgz",
+      "bytes": 134843,
+      "sha256": "50df89bd66336d8863458ea7087712db124f07903665c73aac9e870147f4fe94",
+      "milestone": "Teaching workflow and authoring quality"
+    },
+    {
+      "version": "1.8.0",
+      "commit": "748605b921b2fef73f72db411179d064f320eec2",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.8.0.tgz",
+      "bytes": 151028,
+      "sha256": "6eea3a7c7730b0d41e8cfb6fa282f14758f19f7da0bb8ae80c48f20806439783",
+      "milestone": "Dedicated Tutor MCP interoperability"
+    },
+    {
+      "version": "1.9.0",
+      "commit": "7b6c54ef75f89e3e3777fa0e3065ddad12aa98c0",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.9.0.tgz",
+      "bytes": 151532,
+      "sha256": "166c3861457fee031fc034432e41a258c663ebb11968e89330b83bf060b28ab3",
+      "milestone": "Release integrity, compatibility and acceptance tooling"
+    },
+    {
+      "version": "1.10.0",
+      "commit": "71ba46068f9b2c16096409cd213bcd3563f0846e",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.10.0.tgz",
+      "bytes": 154485,
+      "sha256": "7b21cbb7a3246afcccc86c5851d9895668326c5d48e77629f884a7066d42863c",
+      "milestone": "AI-first learning interface consolidation and onboarding"
+    },
+    {
+      "version": "1.11.0",
+      "commit": "73e43396b808b5c0faf2d5c1cb68952a679ff57b",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.11.0.tgz",
+      "bytes": 156694,
+      "sha256": "e1949f31bb453fa770fb5bc70cc3c5a169fe1ac037ecba1b3ca747f2ce8358a0",
+      "milestone": "Requirement audit, overhead benchmarks, onboarding path and auto-highlight fixes"
+    },
+    {
+      "version": "1.12.0",
+      "commit": "fe1345b4d1fb01a1307e053b812988e74525feb0",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.12.0.tgz",
+      "bytes": 163637,
+      "sha256": "b7710b02ef63730abcfa0c5f23483179e55424d09675c18e04573ae9048a9e22",
+      "milestone": "Environment diagnostics and self-service setup"
+    },
+    {
+      "version": "1.13.0",
+      "commit": "e05562f058a4c9d14f5ba29f28837665a04af576",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.13.0.tgz",
+      "bytes": 168385,
+      "sha256": "b3880affd2ba37adc7ac211e89d769099912470c90e67a9655fbfea60100ee2c",
+      "milestone": "Universal AI connectivity and guided client setup"
+    },
+    {
+      "version": "1.14.0",
+      "commit": "bfa9d1115eea8dc64c145defb36b63b0eab993cd",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.14.0.tgz",
+      "bytes": 174932,
+      "sha256": "feaa9642c2ccbd52c9cc4719789995f4c027a338709525405db99f954ca095aa",
+      "milestone": "AI onboarding and bounded project context"
+    },
+    {
+      "version": "1.15.0",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.15.0.tgz",
+      "bytes": 180703,
+      "sha256": "ca3f24e382668ede7aaf7071b9b18317fe0c4a31ce0d610b23b78b27afa58f04",
+      "milestone": "Adaptive teaching intelligence",
+      "commit": "9e9af8c016c0ba213ebe34d4b2f8e42cd2fd6d9f"
+    },
+    {
+      "version": "1.16.0",
+      "commit": "412027afb590b8246cd2ec3a30abb61f1cb1ef08",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.16.0.tgz",
+      "bytes": 186944,
+      "sha256": "87e1c9252164e6aa63506672e387e6e965239dd12e38c64de25083b6ef2d1ce8",
+      "milestone": "Interactive learning UI and accessibility"
+    },
+    {
+      "version": "1.17.0",
+      "commit": "ed2e97a1fb6d69570f60ac470447453cded6f369",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.17.0.tgz",
+      "bytes": 199301,
+      "sha256": "bc8e85a39825fa992c923931f25f089c27646965196e3f74e8958533a6a98570",
+      "milestone": "Portable C# structural and heuristic source analysis"
+    },
+    {
+      "version": "1.18.0",
+      "commit": "79a2b304260c73b4aaeb0031ae83301450c23103",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.18.0.tgz",
+      "bytes": 209808,
+      "sha256": "8dd211a616598aabf2337a02f7ce3ff0b68d828c76072008998ac3d3cb1234be",
+      "milestone": "Advanced gameplay verification primitives"
+    },
+    {
+      "version": "1.19.0",
+      "commit": "9d7249b415123a1ea08372804c84cda833fb5435",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.19.0.tgz",
+      "bytes": 220547,
+      "sha256": "bfb5298527f89cf26d55ddb9dd8cfe70d51b460fd2e02ae6d4e9e0d8bea76fc4",
+      "milestone": "Comprehensive Unity-wide adapters"
+    },
+    {
+      "version": "1.20.0",
+      "commit": "1483909aa329ced2b118e342c2c31aaedac6800f",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.20.0.tgz",
+      "bytes": 226678,
+      "sha256": "ceeab42db43f9930200f3ae4f1fd28aee77f8088123dc2d6293889bb46dc5f56",
+      "milestone": "Bounded visual debugging evidence"
+    },
+    {
+      "version": "1.21.0",
+      "commit": "9c2cab65cd7c6619f5686c49389c39adc63a58c3",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.21.0.tgz",
+      "bytes": 232286,
+      "sha256": "379ca8dbed8c4a7d2085a56e2ece1a8703040934964e512e5417df1ba0bb5711",
+      "milestone": "Collaborative learning profiles and shared objectives"
+    },
+    {
+      "version": "1.22.0",
+      "commit": "3be8bbe3443c15169c5be29d4967fb9f2d893cbe",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.22.0.tgz",
+      "bytes": 235880,
+      "sha256": "0c4cfcf4a27c368292af4a89fe9d63dcee3b92e2807d95374450cc5a799f90c2",
+      "milestone": "Portable lesson sharing bundles"
+    },
+    {
+      "version": "1.23.0",
+      "commit": "bb462d340f7a2cadac303b486550185eb01acaab",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.23.0.tgz",
+      "bytes": 244546,
+      "sha256": "c3d12a8682ba4e414e547649e8082a954a644b9aedc678f9ce447fe5e41625e2",
+      "milestone": "Knowledge, retention and mastery assessment"
+    },
+    {
+      "version": "1.24.0",
+      "commit": "97ce0ac4a4791bae302541f23aa53b6635b3fd80",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.24.0.tgz",
+      "bytes": 253354,
+      "sha256": "cc336298badad234d1a620547f3d010b9913d85c85d79734383ccbcd91adaa34",
+      "milestone": "Permission-controlled Editor implementation"
+    },
+    {
+      "version": "1.25.0",
+      "commit": "5ac728ab7e15b261effa53b2c06bb1300614639f",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.25.0.tgz",
+      "bytes": 262279,
+      "sha256": "044fc221b94f7dee665c04107d6ba4789744b8bc609cd79ca6a2ea4895e74513",
+      "milestone": "Compatibility architecture"
+    },
+    {
+      "version": "1.26.0",
+      "commit": "64e4faddcc93ada362e99bb4acf91bd433d8e454",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.26.0.tgz",
+      "bytes": 262790,
+      "sha256": "c17851001367ccc15f0fa571cdc4c8f03a618f0a7c427b9bcccea2201804c3fb",
+      "milestone": "Performance and context efficiency"
+    },
+    {
+      "version": "1.27.0",
+      "commit": "9adc90af5c6bd8498b6e67808383357d10746ca8",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.27.0.tgz",
+      "bytes": 269989,
+      "sha256": "1cf9881654ff4dc5cf01ec8bfe3fd075dd1c12ff8c4ad5893ae1971914489c92",
+      "milestone": "Security, privacy and recovery"
+    },
+    {
+      "version": "1.28.0",
+      "commit": "6f601d4d1b8493d9d54fab87053d8ac5593d8ce2",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.28.0.tgz",
+      "bytes": 274038,
+      "sha256": "d75ccbafec3bd1bece8c4552bcfb2408c94a9cd3230e47d9f1ca0c2ea663e7b8",
+      "milestone": "Distribution, reproducibility and maintenance readiness"
+    },
+    {
+      "version": "1.29.0",
+      "commit": "a35347118467afa2b842f7a24df9e53db3bd0e65",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.29.0.tgz",
+      "bytes": 278369,
+      "sha256": "c7db678dea0f81238ea4cba2b6e389603a0b0890765a41d6831d0a98d134e283",
+      "milestone": "Benchmark fixtures and acceptance matrix"
+    },
+    {
+      "version": "1.30.0",
+      "commit": "bfc4e6f7c3f482479e5e90b77a327d94b9cc48a0",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.30.0.tgz",
+      "bytes": 280115,
+      "sha256": "68a7f216785e3ad95d906ce246801288785ba00c33e9b4f09cbc455748b49a2f",
+      "milestone": "Code-analysis teaching guidance and full prompt audit"
+    },
+    {
+      "version": "1.31.0",
+      "commit": "4de68a9616db708ead06803f1bb3239749662324",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.31.0.tgz",
+      "bytes": 285629,
+      "sha256": "cec1ba73fb2499e57d2ca17bbab00a9f0e371d66d8b24634e36290b268ad1aef",
+      "milestone": "Corrective safety and evidence integrity cycle"
+    },
+    {
+      "version": "1.32.0",
+      "commit": "7a5bdf647763e93b69e5f4852f166506d34ad9b5",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.32.0.tgz",
+      "bytes": 289430,
+      "sha256": "e11bff4fea59fb2aead5c1b0ebe14165967a55a5934b65d2711bdeb654d51fbc",
+      "milestone": "Durable local attempt history (corrective M04/M11)"
+    },
+    {
+      "version": "1.33.0",
+      "commit": "ca8c6a3d65e4bd6d74797919bdee5dcdfa9f6acf",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.33.0.tgz",
+      "bytes": 343963,
+      "sha256": "b9e5da5c0b169a85dd739c4addac37d5b91135cbaf8f614ea22cec2e4d2e255f",
+      "milestone": "Source-only code index, safe installation maintenance, attempt security and runtime verification"
+    },
+    {
+      "version": "1.34.0",
+      "commit": "e29bffbd03b70c5f7a5280ad9f79cee068d0c32c",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.34.0.tgz",
+      "bytes": 357696,
+      "sha256": "a4867bf94e87b7df8ecdff21425328c9e0f51d0f502c0069bb7a5bc17041d5fd",
+      "milestone": "Bounded gamepad, touch and approved focused input observation"
+    },
+    {
+      "version": "1.35.0",
+      "commit": "8c83370f233e3bf2109a99dbc7e3c66f9c194dca",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.35.0.tgz",
+      "bytes": 395295,
+      "sha256": "ca124441cc8f09a57ad367ce5587f24a94bd00127a94e338cd152f15d4d17760",
+      "milestone": "Context expectations, attempt continuity, compiler provenance and per-client trust"
+    },
+    {
+      "version": "1.36.0",
+      "commit": "71dd11cbe0e8d711358df78aa63721aabb28f491",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.36.0.tgz",
+      "bytes": 438845,
+      "sha256": "32e57417bd251372dc7c0f0de27197e6fb4020e82c771ef49fff278789504f60",
+      "milestone": "Accessible UI controls and explicitly approved bounded Game view capture"
+    },
+    {
+      "version": "1.37.0",
+      "commit": "9b22d54aa4c86714de421756fb9449dc8f6a760d",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.37.0.tgz",
+      "bytes": 465225,
+      "sha256": "517a9272bda5499c71f7253dbd519043d2a9a7a7ab8a7ab096409ef44629813c",
+      "milestone": "Versioned lesson packs, accessible package UI and dedicated-MCP Play Mode acceptance harness"
+    },
+    {
+      "version": "1.37.1",
+      "commit": "893863222f1d2834372a55e05f880de3eb828b8b",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.37.1.tgz",
+      "bytes": 471566,
+      "sha256": "18763534506a32cae702ba55be2a104b47347c4117347f1f58d6d741dc651bbf",
+      "milestone": "Corrective lesson-package preview authorization, path and rollback hardening"
+    },
+    {
+      "version": "1.38.0",
+      "commit": "48e500b7aa9dc71f1e4a0b4dee92884d8a21c7d5",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.38.0.tgz",
+      "bytes": 519042,
+      "sha256": "eafc9d4c26bc3de7676cd6e0817a5881d6a38884a16c48b96643b585fd4d8f80",
+      "milestone": "Practical lesson flow, teaching feedback, context recovery and Unity 7 identity integration"
+    },
+    {
+      "version": "1.39.0",
+      "commit": "bc97f67e43c80a9118f16a564f587a7d26e864eb",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.39.0.tgz",
+      "bytes": 525544,
+      "sha256": "897d084ed29f7142de4991d3cd3cc980b548b90f0ffc58bb778f9f868e2d2fa2",
+      "milestone": "Defensive review hardening: trusted response binding, bounded store reads, atomic replacement and symlink-aware client setup"
+    },
+    {
+      "version": "1.40.0",
+      "commit": "75c07913693493fb6f92b241922a4d3c3cef8203",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.40.0.tgz",
+      "bytes": 570352,
+      "sha256": "d509a54b155cdd90eddfd29a6fcdf55a273d7defeaf4d165ef935b1fa4b220b1",
+      "milestone": "Project intelligence, primitive identity validation, adaptive teaching continuity and reusable gameplay scenarios"
+    },
+    {
+      "version": "1.41.0",
+      "commit": "4ec043552cd1eef403b5746999200e9b86766acc",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.41.0.tgz",
+      "bytes": 589957,
+      "sha256": "bfcd7fffd7fb5903f4b874cd5542ab7ddee102de3acd01d577ac06da3db6ad4c",
+      "milestone": "Evidence integrity, implementation/runtime separation, teaching guide and reload-safe pacing"
+    }
+  ]
+}

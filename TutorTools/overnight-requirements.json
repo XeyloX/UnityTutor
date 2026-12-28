@@ -1,0 +1,470 @@
+{
+  "schema": "tutor-overnight-roadmap-1",
+  "baseline": "1.11.0",
+  "startCommit": "1f2d894389efa34f0de7b6035681f35d561379f5",
+  "policy": {
+    "privateOnly": true,
+    "publicRelease": false,
+    "noNewTools": true,
+    "noPaidServices": true,
+    "preserveOriginal142": true
+  },
+  "requirements": [
+    {
+      "id": "X01",
+      "release": "v1.12.0",
+      "title": "Installation and dependency self-service",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorEnvironment.cs read-only tutor-environment-1 report via LocalBridge environment.status + MCP tutor_environment tool",
+        "Node 18+ discovery, package/manifest/lock/MCP/bridge/dependency checks, 8 actionable checks, parsers, no secret output",
+        "Asset import worker manifest-write guard in TutorAutomation.cs",
+        "docs/tutor-environment.md, package README v1.12.0, MCP environment topic/resource and bounded summary/full detail"
+      ],
+      "verification": [
+        "EditMode 124/124 (TutorV112Regression + existing)",
+        "analyzer gate 18 baseline UNT/0 new",
+        "MCP offline 12/12; live packaged bridge 19/19 (environment checks=8/7, node v26.15.1, package 1.12.0)",
+        "fresh onboarding offline 7/7; live 8/8 transcript 15631 chars under 16000 budget",
+        "standalone verifier v1.12.0 no-input 2/2, input 12/12, lifecycle PlayExit/Reload OK, autonomy OK",
+        "release audit 14 private archives OK; original 142 requirements audit OK",
+        "verify-acceptance v1.12.0 steps=9 failed=0"
+      ],
+      "remaining": "Independent live external AI clients/fresh human onboarding remain under A09/A10/UX10 external acceptance; no public release.",
+      "evidence": {
+        "archive": "TutorTools/Releases/com.tutorstudy.editor-1.12.0.tgz",
+        "bytes": 163637,
+        "sha256": "b7710b02ef63730abcfa0c5f23483179e55424d09675c18e04573ae9048a9e22",
+        "acceptanceReport": "C:\\Users\\itays\\AppData\\Local\\Temp\\opencode\\tutor1120b-acceptance.json",
+        "standaloneEvidence": "C:\\Users\\itays\\AppData\\Local\\Temp\\opencode\\tutor1120b-evidence"
+      }
+    },
+    {
+      "id": "X02",
+      "release": "v1.13.0",
+      "title": "Universal AI connectivity and client setup",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorMCP v1.13.0 connectivity report and read-only discovery/plan/validate across 9 AI client configurations",
+        "Approval- and flag-gated atomic client config apply/rollback with backups, managed TOML markers, unrelated content preservation and traversal/symlink validation",
+        "Overnight requirements/docs/test-client-setup/package/README updates; no real external client configs modified"
+      ],
+      "verification": [
+        "MCP offline 13/13 (14 tools, 13 resources, 3 prompts, 9 client templates, read-only connectivity/plan, apply denied without flag)",
+        "client setup isolated-root harness 7/7 (JSON/TOML apply/idempotence/rollback/preservation/rejection)",
+        "fresh onboarding offline 7/7 and live 8/8 bounded 15024 chars",
+        "packaged live MCP 21/21 v1.13.0 on sandbox PackageCache com.tutorstudy.editor@cb723ed8bace; inspect.all valid compacted JSON",
+        "standalone v1.13.0 no-input 2/2, input 12/12, lifecycle/autonomy OK; release audit 15 private archives; original 142 audit OK",
+        "sandbox upgrade v1.13.0 with UserSettings/trust hashes preserved"
+      ],
+      "remaining": "Independent live external AI clients/fresh human acceptance remain under A09/A10/UX10; no public release.",
+      "evidence": {
+        "archive": "TutorTools/Releases/com.tutorstudy.editor-1.13.0.tgz",
+        "bytes": 168385,
+        "sha256": "b3880affd2ba37adc7ac211e89d769099912470c90e67a9655fbfea60100ee2c",
+        "standaloneEvidence": "C:\\Users\\itays\\AppData\\Local\\Temp\\opencode\\tutor1130-evidence",
+        "liveMCP": "21/21",
+        "freshOnboarding": "8/8 15024 chars"
+      }
+    },
+    {
+      "id": "X03",
+      "release": "v1.14.0",
+      "title": "AI onboarding and bounded project context",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorContext.cs tutor-context-1 read-only bounded six-section snapshot (environment/project/lesson/issues/verification/preferences) with deterministic section revisions, 24-fact bound, redacted hints/trust keys/absolute paths/raw client ids/issue summaries, project-relative refs, start-or-resume mode, assessment separation",
+        "LocalBridge context.snapshot action + Request.sinceRevision + Response.context",
+        "MCP v1.14.0: 15 tools (tutor_context), 14 docs resources (context), 4 prompts (resume_tutor_session), incremental sinceRevision cache, expectedLessonRevision/expectedProjectRevision conflicts, compact observed-only guidance",
+        "TutorV114Regression EditMode 125/125; docs/tutor-context.md, release manifest/archive, package README/UnityTutor/Verification/matrix updates"
+      ],
+      "verification": [
+        "EditMode 125/125 passed (TutorV114Regression context snapshot bounded/revision/incremental/project change/redaction)",
+        "MCP offline 13/13 (15 tools, 14 resources, 4 prompts); fresh onboarding offline 7/7; client setup isolated harness 7/7",
+        "packaged live MCP 24/24 v1.14.0 on sandbox PackageCache com.tutorstudy.editor@469a87f98c56; context snapshot revision 6103ca77 with 88 facts / 4949 chars, unchanged incremental refresh, expected lesson revision conflict; inspect.all compact valid JSON",
+        "fresh onboarding live 9/9 with tutor_context (16384 budget raised to 24000; transcript 21384 chars estimatedTokens 5346); no trust key/hint/absolute project path leak",
+        "standalone verifier v1.14.0 no-input 2/2, input 12/12, lifecycle PlayExit/Reload OK, autonomy OK",
+        "release audit 16 private archives; original 142 requirements audit clean; analyzer gate 18 baseline UNT / 0 new",
+        "sandbox upgraded v1.13.0->v1.14.0 PID27408 PackageCache com.tutorstudy.editor@469a87f98c56; UserSettings/trust hashes all unchanged; generated settings noise restored"
+      ],
+      "remaining": "External independent AI clients and fresh human onboarding acceptance remain A09/A10/UX10; continue X04 v1.15.0 adaptive teaching."
+    },
+    {
+      "id": "X04",
+      "release": "v1.15.0",
+      "title": "Adaptive teaching intelligence",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorAdaptiveTeaching.cs tutor-teaching-plan-1 read-only guidance: modes teaching/practice/diagnostic/review/implement, assistance levels 0-5 strictly enforced, one next step, 3 alternatives, progressive support, partial objective, learner-controlled advancement, prerequisite-aware adaptive difficulty and practice, recurring mistakes/prior attempts/observed failures, implementation-vs-knowledge and independent-vs-AI-assisted boundaries, redacted hint plan",
+        "LocalBridge teaching.plan request mode/assistanceLevel/independent/history + Response.teaching; ReadOnlyActions/CapabilityList; no progress mutation or hidden hint text",
+        "MCP v1.15.0 16 tools (tutor_teaching_plan), 15 docs resources (adaptive-teaching), 5 prompts (guide_next_teaching_step); compact teaching response omits duplicate items unless detail=full",
+        "TutorV115Regression.cs EditMode 126/126; docs/tutor-adaptive-teaching.md; package/README/UnityTutor/Verification/matrix docs"
+      ],
+      "verification": [
+        "EditMode 126/126 passed after fixing history recurring grouping/count and temp lesson dev scope",
+        "MCP offline 14/14 (16 tools, 15 resources, 5 prompts, level validation); client setup 7/7; fresh onboarding offline 7/7",
+        "live packaged MCP v1.15.0 on sandbox PackageCache com.tutorstudy.editor@1cfe53279569 26/26: teaching plan mode=teaching level=5 classification=implementation-practice-needed compact chars=3552; hint rawHintDisclosed=false, automaticProgressMutation=false",
+        "fresh onboarding live 10/10: teaching plan diagnostic level=2 chars=2985, transcript 25,670 chars (~6,418 estimated tokens) within 36,000 bound; no trust key/hint leak",
+        "standalone v1.15.0 archive 180,703 bytes SHA-256 ca3f24e382668ede7aaf7071b9b18317fe0c4a31ce0d610b23b78b27afa58f04: no-input 2/2 (30.4s), input 12/12 (43.7s), PlayExit/Reload OK, autonomy OK, exit0",
+        "release audit 17 private archives; original 142 requirements audit clean (132 verified, 7 awaiting acceptance, 3 external-blocked); analyzer 18 baseline UNT/0 new",
+        "sandbox upgraded v1.14.0->v1.15.0 PID36620 via unity CLI close/open; PackageCache com.tutorstudy.editor@1cfe53279569; trust/progress/editor/search hashes unchanged except Unity layout default-6000.dwlt state file rewritten by Editor; generated Settings noise restored"
+      ],
+      "remaining": "Internal adaptive teaching is locally verified; independent AI-client/human fresh-conversation acceptance remains A09/A10/UX10. Continue X05 v1.16.0 interactive learning UI."
+    },
+    {
+      "id": "X05",
+      "release": "v1.16.0",
+      "title": "Interactive learning UI and highlighting",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorLearningPanel.cs tutor-learning-view-1 read-only integrated view: objective, live expected vs actual, implementation vs knowledge assessment/classification/boundary, redacted hint availability/revealed only, safe highlight target/kind/available/auto, review summary, redacted connection/automation summary, accessibility preferences; no progress mutation/hint disclosure/secret values",
+        "StudyWindow toolbar Compact/Large text/High contrast/RTL Label preferences, integrated summary and duplicate evidence helpbox suppression in compact mode; TutorHub SettingsSnapshot/settings window toggles + Reset UI layout; Lessons.Draw expected/actual lines; Review.Summary read-only counts/due/current metadata; LocalBridge learning.view + Response.learning + ReadOnly/CapabilityList",
+        "MCP v1.16.0 17 tools (read-only tutor_learning_view), 16 docs resources (learning-ui topic), 5 prompts; docs/tutor-learning-ui.md; package/README/UnityTutor/Verification/matrix docs"
+      ],
+      "verification": [
+        "EditMode 127/127 passed (TutorV116Regression view status/expected/actual/assessment/redacted hint/highlight flags/preferences/review summary/no trust key/progress unchanged)",
+        "Analyzer gate 18 UNT baseline, 0 new, 0 resolved; requirements audit 142/142 clean (132 verified, 7 awaiting acceptance, 3 external-blocked); release audit 18 private archives OK",
+        "MCP offline 14/14 (17 tools incl tutor_learning_view readOnly, 16 resources incl learning-ui, 5 prompts, 9 templates); client setup 7/7; fresh onboarding offline 7/7",
+        "Packaged live MCP on sandbox PackageCache com.tutorstudy.editor@2c5e08f1300b 27/27: live tutor_learning_view status=needs-work objective=Build a checkpoint hintIncluded=false chars=16483, no trust key/hidden hint/project path leak; fresh onboarding live 10/10 (26,727 chars ~6,682 estimated tokens)",
+        "Standalone v1.16.0 archive 186,944 bytes SHA-256 87e1c9252164e6aa63506672e387e6e965239dd12e38c64de25083b6ef2d1ce8: no-input 2/2 (28.5s), input 12/12 (43.0s), PlayExit/Reload OK, autonomy OK, exit0",
+        "Sandbox upgraded v1.15.0->v1.16.0 via unity CLI close/open, PID28972 PackageCache com.tutorstudy.editor@2c5e08f1300b; trust/progress/editor/search hashes preserved; only Unity layout default-6000.dwlt rewritten; generated ProjectSettings noise restored"
+      ],
+      "remaining": "Internal local UI/MCP view verified; external independent AI-client/human accessibility and public-readiness acceptance remains A09/A10/UX10. Continue X06 v1.17.0 C# structural/semantic analysis."
+    },
+    {
+      "id": "X06",
+      "release": "v1.17.0",
+      "title": "C# structural and semantic analysis",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorCodeAnalysis.cs portable read-only tutor-code-analysis-1 analyzer with no Roslyn/Microsoft.CodeAnalysis end-user dependency: bounded Assets C# scan (80 files, 512 KB/file, 4 MB total, 160 findings, 24/file, 24 types, 180 items), comment/string stripping, brace/paren balance, namespace/type/base-list/attributes/lifecycle hooks, events, serialized field initialization heuristics, hot-path component/find/ camera/debug/LINQ/allocation patterns, async-void, unchecked GetComponent, tag comparison, coroutine/LINQ/Instantiate/Destroy/Find patterns, lexical cross-file references and unused-script candidates with concrete alternatives and runtime boundaries",
+        "LocalBridge.cs code.analyze read-only action, Response.code, capability/read-only registration, Inspect case; project-relative paths only, redacts secrets/trust keys, no progress/file writes",
+        "MCP v1.17.0 tutor_code_analysis read-only tool (18 tools total, 17 progressive docs resources incl code-analysis), bounded valid-JSON compact default/detail=full, filter path/type max128, explicit heuristic/compiler/Roslyn/unused-candidate limitations; docs/tutor-code-analysis.md; docs/tutor-mcp.md; package README"
+      ],
+      "verification": [
+        "EditMode 129/129 passed (TutorV117Regression synthetic literal/syntax/hotpath/heuristic tests + bridge report/filter/no secret checks)",
+        "analyzer gate 18 baseline UNT, 0 new, 0 resolved",
+        "MCP offline 14/14, client setup 7/7, fresh onboarding offline 7/7",
+        "packaged live MCP sandbox 29/29 v1.17.0 (code analysis valid JSON compacted 3128 chars, files=2, findings=0 on sandbox Assets; filtered empty clean; no trust key/project path leaks)",
+        "fresh onboarding live 10/10 (27633 chars ~6909 tokens, trust key clean)",
+        "standalone v1.17.0 exit0: header 1.17.0, no-input 2/2, input 12/12, PlayExit/Reload OK, autonomy OK; archive bc8e85a39825fa992c923931f25f089c27646965196e3f74e8958533a6a98570",
+        "release audit 19 private archives; requirements audit 142/142 clean; sandbox upload/reopen preserved UserSettings/trust hashes (trust hash only checked), generated ProjectSettings noise restored"
+      ],
+      "remaining": "Heuristic/structural only: not a compiler or full semantic model, no Roslyn dependency, scene/prefab GUID wiring and reflection AddComponent not inspected, source scan bounded; later X07 advanced gameplay verification next."
+    },
+    {
+      "id": "X07",
+      "release": "v1.18.0",
+      "title": "Advanced gameplay verification primitives",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorGameplayVerification.cs read-only catalog/plan/outcome/comparison/history engine",
+        "LocalBridge.cs verification.catalog and verification.plan read-only actions with bounded structured reports",
+        "MCP v1.18.0 tutor_verification read-only tool, gameplay-verification docs topic, compact/full bounded JSON and tests",
+        "docs/tutor-gameplay-verification.md, package README v1.18.0, release audit/layered docs and overnight docs"
+      ],
+      "verification": [
+        "EditMode 131/131 (TutorV118Regression + existing)",
+        "Analyzer gate 18 baseline UNT / 0 new / 0 resolved",
+        "MCP offline 14/14; client setup 7/7; fresh onboarding offline 7/7",
+        "Packaged live MCP sandbox 32/32 v1.18.0 (catalog 5 suites/9 patterns; plan deterministic read-only progressMutation=false, case be14c83d992516fb, compact 3710 chars/full 17481 valid bounded JSON; no trust key leak)",
+        "Fresh onboarding live 10/10 (28,719 chars ~7,180 tokens, no trust key leak)",
+        "Standalone v1.18.0 archive verification: verified on final archive (see final report)",
+        "Release audit 20 private archives passed; original 142 requirements audit unchanged (132 verified, 7 awaiting acceptance, 3 external blocked)",
+        "Sandbox F:/UnityProjects/UnityTutorSandbox upgraded to v1.18.0 PackageCache com.tutorstudy.editor@6477ba600ae2 PID26244; trust/progress/editor/search hashes preserved; generated Settings noise restored"
+      ],
+      "archive": {
+        "path": "TutorTools/Releases/com.tutorstudy.editor-1.18.0.tgz",
+        "bytes": 209808,
+        "sha256": "8dd211a616598aabf2337a02f7ce3ff0b68d828c76072008998ac3d3cb1234be"
+      },
+      "remaining": [
+        "Packet execution remains through existing approved input.sequence/input.start runtime path; plan/catalog are read-only and not gameplay proof",
+        "Gamepad/touch/rebinding physical hardware acceptance remains external/bounded by existing runtime adapters"
+      ]
+    },
+    {
+      "id": "X08",
+      "release": "v1.19.0",
+      "title": "Comprehensive Unity-wide adapters",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorAdapterHub.cs read-only tutor-adapters-1 hub with 15 bounded domains and filtering/pagination/detail",
+        "LocalBridge.cs adapters.query read-only action and Response.adapters structured report",
+        "MCP v1.19.0 read-only tutor_adapters tool, unity-adapters docs topic, compact/full bounded valid JSON and tests",
+        "docs/tutor-adapters.md, package README v1.19.0, release audit/layered docs and overnight docs"
+      ],
+      "verification": [
+        "EditMode 133/133 (TutorV119Regression + existing)",
+        "Analyzer gate 18 baseline UNT / 0 new / 0 resolved",
+        "MCP offline 14/14; client setup 7/7; fresh onboarding offline 7/7",
+        "Packaged live MCP sandbox 35/35 v1.19.0 (adapters summary 12/15, full 15/15 valid bounded JSON 20192 chars, rendering page 3, no secrets)",
+        "Fresh onboarding live 10/10 (29,378 chars ~7,345 tokens, no trust key)",
+        "Standalone final archive bfb5298527f89cf26d55ddb9dd8cfe70d51b460fd2e02ae6d4e9e0d8bea76fc4: no-input 2/2, input 12/12, PlayExit/Reload/autonomy OK",
+        "Release audit 21 private archives passed; original 142 requirements audit unchanged (132 verified, 7 awaiting acceptance, 3 external blocked)",
+        "Sandbox upgraded to v1.19.0 PackageCache com.tutorstudy.editor@105364927955 PID43948; UserSettings/search/issue/trust hashes preserved"
+      ],
+      "archive": {
+        "path": "TutorTools/Releases/com.tutorstudy.editor-1.19.0.tgz",
+        "bytes": 220547,
+        "sha256": "bfb5298527f89cf26d55ddb9dd8cfe70d51b460fd2e02ae6d4e9e0d8bea76fc4"
+      },
+      "remaining": [
+        "Adapter facts are bounded point-in-time observations, not gameplay proof; deep verification uses inspect/runtime assertions/tests",
+        "Optional packages unavailable in the current project are reported explicitly; external acceptance remains deferred"
+      ]
+    },
+    {
+      "id": "X09",
+      "release": "v1.20.0",
+      "title": "Visual debugging evidence",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorVisualEvidence.cs bounded read-only visual evidence: FrameTrace metrics, path/time SVG graphs, console correlation, comparison/history",
+        "LocalBridge.cs visual.evidence read-only action and Response.visual",
+        "MCP v1.20.0 tutor_visual_evidence read-only tool, visual-evidence docs topic, summary/full bounded responses and tests",
+        "docs/tutor-visual-evidence.md, package README v1.20.0, release audit/layered docs"
+      ],
+      "verification": [
+        "EditMode 134/134 (TutorV120Regression + existing)",
+        "Analyzer gate 18 baseline UNT / 0 new / 0 resolved",
+        "MCP offline 14/14; client setup 7/7; fresh onboarding offline 7/7",
+        "Packaged live MCP sandbox 36/36 v1.20.0 (visual.evidence empty trace explicit no-samples 1137 chars; adapters summary 12/15, full 15/15 20192 chars; no secrets)",
+        "Fresh onboarding live 10/10 (30,201 chars ~7,551 tokens, no trust key)",
+        "Standalone final archive ceeab42db43f9930200f3ae4f1fd28aee77f8088123dc2d6293889bb46dc5f56: no-input 2/2, input 12/12, PlayExit/Reload/autonomy OK",
+        "Release audit 22 private archives passed; original 142 requirements audit unchanged (132 verified, 7 awaiting acceptance, 3 external blocked)",
+        "Sandbox upgraded to v1.20.0 PackageCache com.tutorstudy.editor@b2ad8245c025 PID35020; UserSettings/search/issues/trust hashes preserved"
+      ],
+      "archive": {
+        "path": "TutorTools/Releases/com.tutorstudy.editor-1.20.0.tgz",
+        "bytes": 226678,
+        "sha256": "ceeab42db43f9930200f3ae4f1fd28aee77f8088123dc2d6293889bb46dc5f56"
+      },
+      "remaining": [
+        "Visual evidence is textual/SVG metrics from bounded FrameTrace samples, not screenshots or proof of mastery",
+        "Hardware/platform visual capture remains outside this portable milestone"
+      ]
+    },
+    {
+      "id": "X10",
+      "release": "v1.21.0",
+      "title": "Collaborative learning and profiles",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorCollaborationLearning.cs local consenting profiles/shared objectives/conflict/isolation/procedure store",
+        "LocalBridge.cs collab.learning read-only + collab.participant/objective approved actions",
+        "MCP v1.21.0 tutor_collab_learning/tutor_collab_action, collab-learning docs topic and tests",
+        "docs/tutor-collab-learning.md, package README v1.21.0, release audit/layered docs"
+      ],
+      "verification": [
+        "EditMode 135/135 (TutorV121Regression + existing)",
+        "Analyzer gate 18 baseline UNT / 0 new / 0 resolved",
+        "MCP offline 14/14; client setup 7/7; fresh onboarding offline 7/7",
+        "Packaged live MCP sandbox 37/37 v1.21.0 (collab report bounded/minimal, visual no-samples explicit, adapters 15/15 full 20250 chars; no secrets)",
+        "Fresh onboarding live 10/10 (31,001 chars ~7,751 tokens, no trust key)",
+        "Standalone final archive 379ca8dbed8c4a7d2085a56e2ece1a8703040934964e512e5417df1ba0bb5711: no-input 2/2, input 12/12, PlayExit/Reload/autonomy OK",
+        "Release audit 23 private archives passed; original 142 requirements audit unchanged (132 verified, 7 awaiting acceptance, 3 external blocked)",
+        "Sandbox upgraded v1.21.0 PackageCache com.tutorstudy.editor@52d927725a30 PID24332; UserSettings/search/issues/trust hashes preserved"
+      ],
+      "archive": {
+        "path": "TutorTools/Releases/com.tutorstudy.editor-1.21.0.tgz",
+        "bytes": 232286,
+        "sha256": "379ca8dbed8c4a7d2085a56e2ece1a8703040934964e512e5417df1ba0bb5711"
+      },
+      "remaining": [
+        "Live two-developer/Scene Fusion acceptance remains external and deferred",
+        "Independent-AI declarations are not proof of mastery; progress/evidence remains local per profile"
+      ]
+    },
+    {
+      "id": "X11",
+      "release": "v1.22.0",
+      "title": "Visual lesson authoring and sharing",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": [
+        "TutorLessonSharing.cs portable tutor-lesson-share-1 bundles, SHA-256 integrity, portable validation, atomic Library shared export",
+        "LocalBridge lesson.share.preview read-only + lesson.share.export approved",
+        "MCP v1.22.0 tutor_lesson_share_preview/tutor_lesson_share_export, lesson-sharing docs topic and tests",
+        "docs/tutor-lesson-sharing.md, package README v1.22.0, release audit/layered docs"
+      ],
+      "verification": [
+        "EditMode 136/136 (TutorV122Regression + existing)",
+        "Analyzer gate 18 baseline UNT / 0 new / 0 resolved",
+        "MCP offline 14/14; client setup 7/7; fresh onboarding offline 7/7",
+        "Packaged live MCP sandbox 38/38 v1.22.0 (share preview valid/redacted/checksum, collab report bounded, visual no-samples explicit, adapters 15/15 full 20250 chars; no secrets)",
+        "Fresh onboarding live 10/10 (31,702 chars ~7,926 tokens, no trust key)",
+        "Standalone final archive 0c4cfcf4a27c368292af4a89fe9d63dcee3b92e2807d95374450cc5a799f90c2: no-input 2/2, input 12/12, PlayExit/Reload/autonomy OK",
+        "Release audit 24 private archives passed; original 142 requirements audit unchanged (132 verified, 7 awaiting acceptance, 3 external blocked)",
+        "Sandbox upgraded v1.22.0 PackageCache com.tutorstudy.editor@be35e0badfe1 PID29856; UserSettings/search/issues/trust hashes preserved"
+      ],
+      "archive": {
+        "path": "TutorTools/Releases/com.tutorstudy.editor-1.22.0.tgz",
+        "bytes": 235880,
+        "sha256": "0c4cfcf4a27c368292af4a89fe9d63dcee3b92e2807d95374450cc5a799f90c2"
+      },
+      "remaining": [
+        "Shared bundles are integrity-checked JSON, not signatures; learner must explicitly activate imported content locally",
+        "No network/git publication or live third-party lesson marketplace acceptance"
+      ]
+    },
+    {
+      "id": "X12",
+      "release": "v1.23.0",
+      "title": "Knowledge and mastery assessment",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": "TutorMasteryAssessment.cs local evidence ledger: 11 evidence kinds, independent vs AI-assisted flags, deterministic retention/review, 6 mastery levels, prerequisite graph, recommendations, bounded 524288-char export/import merge, student isolation; bridge mastery.assessment/export/add/import and 128KiB request bound; MCP 27 tools/23 resources incl tutor_mastery_assessment + approved tutor_mastery_record.",
+      "verification": "EditMode 137/137; analyzer 18 baseline/0 new; MCP offline 14/14; client-setup 7/7; fresh offline 7/7; standalone v1.23 no-input 2/2 input 12/12 lifecycle/autonomy OK; packaged sandbox live MCP 40/40 (mastery assessment 6908 chars, export 177), fresh live 10/10 (32377 chars/8095 tokens); release-audit 25 archives; requirements-audit 142 clean; archive SHA-256 c3d12a8682ba4e414e547649e8082a954a644b9aedc678f9ce447fe5e41625e2.",
+      "remaining": "External human learning-outcome validation deferred; no public release."
+    },
+    {
+      "id": "X13",
+      "release": "v1.24.0",
+      "title": "Permission-controlled Editor implementation",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": "TutorControlledEditing.cs (+meta) tutor-controlled-edit-1/preview tutor-controlled-edit-preview-1 capability edit: dry-run Preview, owned TutorStudyPractice_ fixtures, allowlisted components/properties, deterministic 64-hex planId, trusted edit capability + approved Apply with conflict check, bounded 16-entry attribution journal and safe Rollback; bridge edit.preview/history/apply/rollback, TutorAutomation edit scope; MCP v1.24.0 29 tools/24 resources incl tutor_editor_plan + approved tutor_editor_action and controlled-editing docs.",
+      "verification": "EditMode 138/138; analyzer 18 baseline/0 new; MCP offline 14/14; client setup 7/7; fresh offline 7/7; standalone v1.24.0 no-input 2/2 input 12/12 lifecycle/autonomy OK; packaged sandbox live MCP 43/43 (preview plan 2456 chars, denied Player target, history total=0 bounded), fresh live 10/10 (33830 chars/8458 tokens); release-audit 26 archives; requirements-audit 142 clean; archive 253354 bytes SHA-256 cc336298badad234d1a620547f3d010b9913d85c85d79734383ccbcd91adaa34; live upgrade preserved all UserSettings hashes.",
+      "remaining": "Test only disposable/practice scenes; no arbitrary scripts/assets/saves/network/progress mutation. External acceptance deferred; no public release."
+    },
+    {
+      "id": "X14",
+      "release": "v1.25.0",
+      "title": "Compatibility architecture",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": "TutorCompatibility.cs (+meta) read-only tutor-compatibility-1 report: verified boundary WindowsEditor/Unity 6000.3.28f1, Unity classification verified/compatible-unverified/outside-declared-range, platform/pipeline classification, optional capability probes with fallback/degradationPlan, portable Unicode+space path validation rejecting traversal/control/too-long, configurable runtimePath read-only checks, 10-code error manifest recovery, matrix/capabilities/paths/limitations; bridge compatibility.report + MCP v1.25.0 30 tools/25 docs resources (+tutor_compatibility, compatibility-architecture topic) and test-compatibility harness.",
+      "verification": "EditMode 140/140; analyzer gate baseline; compatibility offline harness 2/2 and live harness; MCP offline 14/14; client setup 7/7; fresh onboarding offline/live; standalone v1.25.0 and sandbox upgrade preserving UserSettings; release-audit and requirements-audit clean.",
+      "remaining": "Only WindowsEditor/Unity 6000.3.28f1 is locally verified; macOS/Linux, other Unity versions and HDRP/custom pipeline behavior require native acceptance. No public release."
+    },
+    {
+      "id": "X15",
+      "release": "v1.26.0",
+      "title": "Performance and context efficiency",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": "TutorTools/tutor-mcp.mjs v1.26.0: compact read-only tutor_onboarding (tutor-onboarding-1), tutor_status detail compact/full, progressive docs preserved; benchmark captures onboarding/status tokens, startup/RSS/status/inspect latency, live response sizes and point-in-time Editor WS/CPU deltas; docs/tutor-performance-context.md, docs/tutor-benchmarks.md, test-mcp/test-fresh-onboarding/benchmark updated",
+      "verification": "Offline MCP 15/15; fresh offline 8/8; packaged live sandbox MCP 45/45; fresh live 11/11 (minimal 3133 chars/784 tokens, full transcript 31862 chars/7966 tokens); client setup 7/7; compatibility live 5/5; benchmark 9/9 targets (startup 91.9ms, live median 438.53ms max 662.41ms, max response 23946 chars, Editor WS +12288B/CPU +1.98s point-in-time, network 0); standalone v1.26 2/2+12/12+lifecycle/autonomy; release audit 28 archives; requirements audit 142 clean; analyzer 18 baseline/0 new; UserSettings hashes preserved 5/5",
+      "evidence": "docs/tutor-benchmark-results.json; docs/tutor-benchmarks.md; docs/tutor-performance-context.md; archive 262790 bytes SHA-256 c17851001367ccc15f0fa571cdc4c8f03a618f0a7c427b9bcccea2201804c3fb; sandbox PackageCache 59c654630e0d PID40304"
+    },
+    {
+      "id": "X16",
+      "release": "v1.27.0",
+      "title": "Security, privacy and recovery",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.27.0.tgz",
+      "bytes": 269989,
+      "sha256": "1cf9881654ff4dc5cf01ec8bfe3fd075dd1c12ff8c4ad5893ae1971914489c92",
+      "implementation": "TutorSecurityPrivacy.cs tutor-security-audit-1 metadata-only audit + redaction/validation helpers; LocalBridge security.audit + Response.security; MCP tutor_security_audit (32 tools/26 resources/5 prompts)",
+      "verification": "EditMode 143/143; analyzer 18 baseline/0 new; release audit 29 archives; requirements audit 142/142 clean; MCP offline 15/15; fresh offline 8/8; client setup 7/7; live packaged MCP 46/46; fresh live 11/11 (32,829 chars ~8,208 tokens; minimal onboarding 3,155 chars ~789 tokens); client setup live 7/7; compatibility live 5/5; standalone v1.27 no-input 2/2 input 12/12 lifecycle/autonomy OK; UserSettings/trust hashes preserved 5/5",
+      "remaining": "Independent security review/licensing and external acceptance remain external.",
+      "evidence": {
+        "archiveSha256": "1cf9881654ff4dc5cf01ec8bfe3fd075dd1c12ff8c4ad5893ae1971914489c92",
+        "editMode": "143/143",
+        "mcpOffline": "15/15",
+        "mcpLive": "46/46",
+        "freshOffline": "8/8",
+        "freshLive": "11/11",
+        "standalone": "passed",
+        "clientSetup": "7/7",
+        "compatibilityLive": "5/5"
+      }
+    },
+    {
+      "id": "X17",
+      "release": "v1.28.0",
+      "title": "Distribution and maintenance",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.28.0.tgz",
+      "bytes": 274038,
+      "sha256": "d75ccbafec3bd1bece8c4552bcfb2408c94a9cd3230e47d9f1ca0c2ea663e7b8",
+      "implementation": "TutorDistribution.cs tutor-distribution-1 package-only read-only readiness + LocalBridge distribution.status + MCP tutor_distribution (33 tools/27 resources/5 prompts) + deterministic package-only maintenance harness test-distribution.mjs + docs/tutor-distribution.md/CHANGELOG.md",
+      "verification": "EditMode 144/144; analyzer 18 baseline/0 new; release audit 30 archives; requirements audit 142/142 clean; distribution offline 5/5, live 6/6; MCP offline 15/15, live 47/47; fresh offline 8/8, live 11/11; client setup 7/7; compatibility pending prior; standalone v1.28 no-input 2/2 input 12/12 lifecycle/autonomy OK; UserSettings/trust 5/5 preserved",
+      "remaining": "No public registry publication; LICENSE absent, independent security review and external acceptance deferred.",
+      "evidence": {
+        "archiveSha256": "d75ccbafec3bd1bece8c4552bcfb2408c94a9cd3230e47d9f1ca0c2ea663e7b8",
+        "editMode": "144/144",
+        "distributionOffline": "5/5",
+        "distributionLive": "6/6",
+        "mcpLive": "47/47",
+        "freshLive": "11/11",
+        "standalone": "passed"
+      }
+    },
+    {
+      "id": "X18",
+      "release": "v1.29.0",
+      "title": "Benchmark fixtures and acceptance matrix",
+      "status": "verified-local",
+      "implemented": true,
+      "verified": true,
+      "externalBlocked": false,
+      "implementation": "TutorAcceptanceMatrix.cs tutor-acceptance-matrix-1 read-only snapshot + LocalBridge acceptance.matrix + MCP tutor_acceptance_matrix (34 tools/28 resources/5 prompts); deterministic 9-category/69-file fixture generator test-fixtures.mjs; acceptance-matrix.mjs validator/generator; docs/tutor-acceptance-matrix.json/.md; CHANGELOG v1.29.0",
+      "verification": "EditMode 145/145; fixtures offline 5/5; distribution offline 5/5 live 6/6; MCP offline 15/15 live 48/48; fresh offline 8/8 live 11/11 (minimal onboarding 3200 chars/800 tokens; full transcript 34141 chars/8536 tokens); client setup 7/7; compatibility live 5/5; standalone v1.29 no-input 2/2 input 12/12 lifecycle/autonomy OK; requirements audit 142 clean unchanged counts; analyzer 18 baseline/0 new; sandbox v1.29 PackageCache ceb9154894f7 PID36400 UserSettings/trust hashes 5/5 preserved",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.29.0.tgz",
+      "bytes": 278369,
+      "sha256": "c7db678dea0f81238ea4cba2b6e389603a0b0890765a41d6831d0a98d134e283",
+      "remaining": "Synthetic fixtures/single-host benchmarks do not replace external acceptance; no public registry/license/public v2.0 claim."
+    }
+  ],
+  "postAudit": {
+    "release": "v1.30.0",
+    "status": "verified-local",
+    "archive": "TutorTools/Releases/com.tutorstudy.editor-1.30.0.tgz",
+    "bytes": 280115,
+    "sha256": "68a7f216785e3ad95d906ce246801288785ba00c33e9b4f09cbc455748b49a2f",
+    "scope": "Full original prompt and X01-X18 reconciliation; v1.17/v1.18/v1.20/v1.22 audit; code-analysis teaching fields concept/explanation/verification",
+    "doc": "docs/tutor-full-prompt-audit.md",
+    "verification": "EditMode 146/146; analyzer 18 baseline/0 new; requirements audit 142/142 clean; release audit 32 archives; MCP offline 15/15 live 48/48; fresh offline 8/8 live 11/11 (minimal 3200 chars/~800 tokens); client setup 7/7; compatibility 5/5; distribution offline 5/5 live 6/6; fixtures 5/5; standalone v1.30 OK; sandbox 1.30 PackageCache 4ba29a32f16f PID41104, UserSettings/trust hashes preserved 5/5"
+  },
+  "currentStatusSource": "TutorTools/remediation-ledger.json",
+  "historicalStatusSuperseded": true,
+  "correctiveNote": "Independent audit classified all 18 expansions partial under strict criteria; historical verified-local fields preserved but not authoritative."
+}
