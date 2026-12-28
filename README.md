@@ -1,5 +1,19 @@
 # Unity Tutor
 
+**C# · Unity Editor · Node.js · Model Context Protocol**
+
+Unity Tutor lets learners follow a lesson inside the Unity Editor while an AI assistant works with the context of their own project. A learner can try a change, inspect the result and use runtime checks to see what still needs work.
+
+## How it fits together
+
+- [Study window](Assets/Editor/TutorStudy/StudyWindow.cs) displays the lesson alongside the project.
+- [Lesson drafts](Assets/Editor/TutorStudy/TutorLessonDrafts.cs) inspect project files to build project-specific starting points.
+- [MCP server](TutorTools/tutor-mcp.mjs) exposes tutoring tools to compatible assistants through the [local bridge](TutorTools/bridge.mjs).
+
+[Teaching guide](docs/tutor-teaching-guide.md) · [Gameplay verification](docs/tutor-gameplay-verification.md) · [Limitations](docs/tutor-known-limitations.md)
+
+## Development environment
+
 Standalone development project for com.tutorstudy.editor. Open this folder with Unity 6000.3.28f1. The development test project includes Cinemachine and the Unity Test Framework. Consumers only need the package.
 
 ## Install v1.41.0
