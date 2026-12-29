@@ -101,7 +101,9 @@ namespace TutorStudy
                 if(!Directory.Exists(assets)) throw new DirectoryNotFoundException("Assets folder unavailable.");
                 var paths = Directory.EnumerateFiles(assets, "*.cs", SearchOption.AllDirectories)
                     .Select(p => p.Replace('\\', '/'))
-                    .OrderBy(p => p, StringComparer.Ordinal).ToList();
+                    // Check matching filenames before unrelated scripts consume the scan budget.
+                    .OrderByDescending(p => filterText.Length > 0 && Path.GetFileName(p).IndexOf(filterText, StringComparison.OrdinalIgnoreCase) >= 0)
+                    .ThenBy(p => p, StringComparer.Ordinal).ToList();
                 foreach(string full in paths)
                 {
                     if(scans.Count >= MaxFiles) { report.truncated = true; limits.Add("Source scan bounded to " + MaxFiles + " C# files."); break; }

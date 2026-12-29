@@ -4,7 +4,6 @@ using NUnit.Framework;
 
 namespace TutorStudy.Tests
 {
-    [NonParallelizable]
     public sealed class TutorV142TemporaryProgressRegression
     {
         private const string SavedLesson = "first-object";
