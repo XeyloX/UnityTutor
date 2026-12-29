@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 
@@ -34,24 +35,24 @@ namespace TutorStudy
             if(pack==null||step==null) return guide;
             guide.objectiveId=(string.IsNullOrEmpty(pack.id)?"lesson":pack.id)+":"+(index+1);
             guide.validationIntent=IntentFor(step.kind);
-            guide.keywordCues=TutorTeaching.KeywordCues(step);
             guide.independentPractice=independent;
             string title,why;
             string[] explicitLines=ParseText(step.text,out title,out why);
             guide.title=title;
-            guide.why=why;
+            guide.why=independent||why.Length==0?DerivedWhy(step):why;
             bool review=step.kind=="reviewCheckpoint";
+            string reviewKind=review?TutorTeaching.ReviewKind(step):"";
+            guide.keywordCues=CuesFor(step,title,reviewKind);
             bool attemptFirst=independent&&!review&&(TutorTeaching.IsCodeTask(step)||TutorTeaching.IsEditorTask(step));
             if(attemptFirst)
                 guide.howTo=AttemptFirstHowTo(step,guide.keywordCues);
             else if(review)
             {
-                guide.howTo=explicitLines.Length>0?explicitLines:DerivedReviewHowTo(step,independent);
+                guide.howTo=!independent&&explicitLines.Length>0?explicitLines:DerivedReviewHowTo(reviewKind,title,independent);
                 guide.howTo=AppendCueLine(guide.howTo,guide.keywordCues);
             }
             else
                 guide.howTo=explicitLines.Length>0?explicitLines:DerivedHowTo(step);
-            if(string.IsNullOrEmpty(guide.why)) guide.why=DerivedWhy(step);
             if(guide.howTo.Length>8) guide.howTo=guide.howTo.Take(8).ToArray();
             return guide;
         }
@@ -61,52 +62,86 @@ namespace TutorStudy
             bool code=TutorTeaching.IsCodeTask(step);
             var list=new List<string>{
                 code?"Attempt this code task yourself first without step-by-step instructions."
-                    :"Attempt this Editor task yourself first without step-by-step instructions.",
-                "If you get stuck, ask your tutor for one optional keyword cue instead of the full solution.",
-                code?"After your attempt, ask your tutor to check your code and explain your reasoning."
-                    :"After your attempt, ask your tutor to check your work and explain your reasoning."
+                    :"Attempt this Editor task yourself first without step-by-step instructions."
             };
+            if(cues.Length>0) list.Add("If you get stuck, pick one optional keyword cue and retry one small part.");
+            list.Add(code?"After your attempt, show your code and explain what you expected it to do."
+                :"After your attempt, show what changed and explain what you expected to happen.");
             return AppendCueLine(list.ToArray(),cues);
         }
 
-        static string[] DerivedReviewHowTo(Lessons.Step step,bool independent)
+        // Use navigation and concepts, not validator values or terms extracted
+        // from walkthroughs. A script filename identifies the artifact to work on.
+        static string[] CuesFor(Lessons.Step step,string title,string reviewKind)
         {
-            string kind=TutorTeaching.ReviewKind(step);
-            string prompt=TutorTeaching.ReviewPrompt(step);
-            var list=new List<string>();
+            switch(step.kind)
+            {
+                case "scriptAsset":
+                    string file=Regex.Match(step.target??"", @"(?:^|[/\\])([A-Za-z_][A-Za-z0-9_]{0,39})\.cs$", RegexOptions.IgnoreCase).Groups[1].Value;
+                    return file.Length>0?new[]{file}:new[]{"code editor"};
+                case "selected":
+                case "exists":
+                case "parent": return new[]{"Hierarchy"};
+                case "component":
+                case "componentAbsent":
+                case "enabled":
+                case "active":
+                case "tag":
+                case "layer": return new[]{"Inspector"};
+                case "trigger": return new[]{"Inspector","overlap"};
+                case "position":
+                case "rotation":
+                case "scale": return new[]{"Transform"};
+                case "mesh": return new[]{"Mesh Filter"};
+                case "prefabInstance": return new[]{"prefab source"};
+                case "property": return new[]{"Inspector","serialized fields"};
+                case "script": return new[]{"Inspector","script component"};
+                case "asset":
+                case "folder":
+                case "sceneOpen": return new[]{"Project window"};
+                case "inputAction":
+                case "inputComposite":
+                case "inputBinding": return new[]{"Input Actions editor"};
+                case "package": return new[]{"Package Manager"};
+                case "inputSystem": return new[]{"Project Settings"};
+                case "reviewCheckpoint":
+                    if(reviewKind=="test" && Regex.IsMatch(title,@"\bPlay Mode\b",RegexOptions.IgnoreCase)) return new[]{"Play Mode"};
+                    if(reviewKind=="implement")
+                    {
+                        var topic=Regex.Match(title,@"\b(?:WASD|movement|input|collision|animation|navigation|UI)\b",RegexOptions.IgnoreCase);
+                        if(topic.Success) return new[]{topic.Value};
+                    }
+                    break;
+            }
+            return Array.Empty<string>();
+        }
+
+        static string[] DerivedReviewHowTo(string kind,string title,bool independent)
+        {
             if(kind=="implement")
             {
-                if(independent)
-                {
-                    list.Add("Attempt this checkpoint yourself first: "+prompt+".");
-                    list.Add("Ask your tutor to check your attempt without revealing the full solution.");
-                }
-                else
-                {
-                    list.Add(prompt+".");
-                    list.Add("Then ask your tutor to check your work and explain any gap.");
-                }
+                return new[]{
+                    independent?"Attempt this checkpoint yourself first.":"Pick one observable part of the objective and make one small change.",
+                    "Show what you tried and compare the result with the objective before asking your tutor to check it."
+                };
             }
-            else if(kind=="test")
+            if(kind=="test")
             {
-                list.Add(prompt+".");
-                list.Add("Observe the result and ask your tutor to check what actually happened; a review confirmation is not gameplay proof.");
+                return new[]{
+                    independent?"Predict the expected result and run this test yourself first."
+                        :(title.Length>0?title:"Run the checkpoint test in Play Mode."),
+                    "Report what actually happened; a review confirmation is not gameplay proof."
+                };
             }
-            else
-            {
-                list.Add("Explain your implementation in your own words.");
-                list.Add("Ask your tutor to check your explanation and point out one gap without taking over the task.");
-            }
-            return list.ToArray();
+            return new[]{
+                "Explain your implementation in your own words.",
+                "Use one example from your work to show why it behaves as expected."
+            };
         }
 
         static string[] AppendCueLine(string[] lines,string[] cues)
         {
-            if(cues==null||cues.Length==0) return lines??Array.Empty<string>();
-            string line="Optional cues: "+string.Join(", ",cues)+".";
-            if((lines??Array.Empty<string>()).Any(existing=>string.Equals(existing,line,StringComparison.Ordinal)))
-                return lines;
-            return (lines??Array.Empty<string>()).Concat(new[]{line}).ToArray();
+            return cues.Length==0?lines:lines.Take(7).Concat(new[]{"Optional cues: "+string.Join(", ",cues)+"."}).ToArray();
         }
 
         static string IntentFor(string kind)
@@ -151,11 +186,14 @@ namespace TutorStudy
                     if(value.Length>0&&why.Length==0) why=value;
                     continue;
                 }
-                how.Add(line);
+                if(!IsCueLine(line)) how.Add(line);
             }
             if(!hasTitle) title=string.IsNullOrWhiteSpace(text)?"":text.Trim();
             return how.ToArray();
         }
+
+        internal static bool IsCueLine(string line) =>
+            line.StartsWith("Optional cues:", StringComparison.OrdinalIgnoreCase);
 
         static string TrimValue(string value,int max=96)
         {
@@ -325,8 +363,9 @@ namespace TutorStudy
                 case "scriptAsset":
                     list.Add("In the Project window, create "+quoted+".");
                     list.Add("In your code editor, declare a public class named "+TrimValue(step.value,64)+" that inherits from MonoBehaviour.");
-                    list.Add("Implement the behavior inside the class, for example in Update or a helper method; empty lifecycle methods compile but do nothing.");
-                    list.Add("Read the relevant input or serialized reference in your code, then call the Unity API that produces the observable behavior. Your tutor can explain or inspect each intermediate step.");
+                    list.Add("Pick one observable result from the objective. Identify what triggers it and what should change.");
+                    list.Add("Implement the behavior inside the class in one small piece; empty lifecycle methods compile but do nothing.");
+                    list.Add("Save the script and check the Console for compilation errors. Check the observable result when the script is attached and exercised.");
                     break;
                 case "inputAction":
                     list.Add("Open "+quoted+" in the Input Actions editor.");

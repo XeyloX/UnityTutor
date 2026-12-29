@@ -91,8 +91,16 @@ namespace TutorStudy
             bool complete = assessment.complete;
             bool partial = assessment.partial;
             bool attemptFirst = independent || TutorTeaching.IndependentPractice;
-            string[] cues = TutorTeaching.KeywordCues(step);
+            var guide = TutorLessonGuide.For(pack, stepIndex, step, attemptFirst);
+            string[] cues = guide.keywordCues;
             string[] pendingCues = assessment.stepsComplete && assessment.evidencePending ? PendingCues(assessment) : cues;
+            bool checkpoint = step.kind == "reviewCheckpoint";
+            bool activeTask = !blocked && !assessment.stepsComplete && !complete;
+            bool observationOnly = requestedMode == "diagnostic" || requestedMode == "review";
+            bool hintAvailable = !assessment.stepsComplete && !string.IsNullOrWhiteSpace(step.hint);
+            string activeLearner = string.IsNullOrWhiteSpace(learner) ? Lessons.ActiveDeveloper : learner.Trim();
+            bool hintRevealed = hintAvailable && stepIndex == progress.index && progress.hint &&
+                string.Equals(activeLearner, Lessons.ActiveDeveloper, StringComparison.Ordinal);
 
             string classification;
             if(blocked) classification = "prerequisite-gap";
@@ -105,38 +113,6 @@ namespace TutorStudy
             else if(assessment.implementation == "needs-work") classification = "implementation-practice-needed";
             else if(assessment.implementation == "verified" && assessment.knowledge == "not-assessed") classification = "implementation-verified-knowledge-pending";
             else classification = "ready-to-apply";
-
-            string next;
-            if(blocked) next = "Complete prerequisite '" + pack.requires + "' first, then return to this objective.";
-            else if(complete) next = "Ask the learner to explain one design decision and apply it to a small variation without help.";
-            else if(assessment.stepsComplete && assessment.evidencePending)
-                next = PendingNext(assessment, pendingCues);
-            else if(step.kind == "reviewCheckpoint") next = ReviewNext(step, cues);
-            else if(requestedMode == "diagnostic") next = "Ask the learner to observe the current scene or component and describe what happens; do not change progress.";
-            else if(requestedMode == "review") next = "Ask the learner to justify why the current implementation meets or misses this objective before editing.";
-            else if(TutorTeaching.IsCodeTask(step) || TutorTeaching.IsEditorTask(step))
-                next = CodeEditorNext(step, requestedMode, assessment, attemptFirst, cues);
-            else if(requestedMode == "implement" && assessment.implementation == "verified")
-                next = "Compare the current implementation with one alternative valid approach and explain the trade-off.";
-            else if(requestedMode == "implement")
-                next = "Make one small implementation change toward this objective, re-check it, then explain why it worked.";
-            else if(requestedMode == "practice" && assessment.implementation == "verified")
-                next = "Repeat a small variation of this objective without assistance, then explain the result.";
-            else if(assessment.implementation == "verified")
-                next = "Ask the learner to state the rule they used; Tutor Study handles verified automatic progression unless the learner turned it off in Settings.";
-            else
-                next = "Ask the learner to predict the expected result, inspect the relevant control, make one small change and check again.";
-
-            var hint = new HintPlan {
-                available = !assessment.stepsComplete && !string.IsNullOrWhiteSpace(step.hint),
-                revealed = !assessment.stepsComplete && progress.hint,
-                rawHintDisclosed = false,
-                maxLevel = MaxAssistance,
-                learnerAction = assessment.implementation == "verified" && !complete
-                    ? "Verified observable steps advance in Tutor Study after a short DONE pulse when automatic progression is on; review checkpoints still need learner confirmation."
-                    : "A hidden hint can only be revealed by the learner through the Tutor Study Hint control.",
-                progressiveSteps = AssistanceLabels.Take(assistanceLevel + 1).ToArray()
-            };
 
             var alternatives = new List<string>();
             string kind = step.kind;
@@ -162,7 +138,7 @@ namespace TutorStudy
                 {
                     alternatives.Add("Ask the learner to implement the requested change first, then check the attempt without giving the full solution.");
                     alternatives.Add("Ask the learner to predict what should change, make one small attempt and compare the result.");
-                    alternatives.Add("If stuck, offer one optional keyword cue" + (cues.Length > 0 ? " such as " + string.Join(", ", cues) : "") + " rather than a full worked answer.");
+                    alternatives.Add("If the learner gets stuck, ask them to pick a smaller part of the checkpoint to try.");
                 }
                 else if(reviewKind == "test")
                 {
@@ -225,7 +201,6 @@ namespace TutorStudy
             }
             var recurring = history.GroupBy(x => x.ToLowerInvariant()).Where(g => g.Count() > 1).Select(g => g.Key).Take(4).ToList();
 
-            string activeLearner = string.IsNullOrWhiteSpace(learner) ? Lessons.ActiveDeveloper : learner.Trim();
             TutorAttemptLedger.LessonContinuity continuity = null;
             try { continuity = TutorAttemptLedger.GetLessonContinuity(activeLearner, pack.id); }
             catch { }
@@ -239,6 +214,9 @@ namespace TutorStudy
             string resumeGuidance = continuity != null ? continuity.guidance
                 : "Durable attempt history is unavailable; use current observed lesson state and ask before changes.";
             bool durableFailure = continuity != null && (continuity.failed + continuity.blocked) > 0;
+            bool retryHere = assessment.implementation != "verified" && continuity != null &&
+                continuity.hasHistory && continuity.lastStepIndex == stepIndex &&
+                (continuity.lastOutcome == "failed" || continuity.lastOutcome == "blocked");
 
             var mistakeInputs = new List<TutorAdaptivePolicy.MistakeInput>();
             if(continuity != null && continuity.failureGroups != null)
@@ -318,10 +296,10 @@ namespace TutorStudy
             else if(assessment.implementation == "verified") difficulty = "independent-application";
             else difficulty = "guided-observation";
 
-            string objective = step.text;
+            string objective = guide.title;
             string practice = blocked
                 ? "Before this lesson, practise the prerequisite objective in the current project and verify it."
-                : "In the current project, attempt a small variation of '" + step.text + "'" +
+                : "In the current project, attempt a small variation of '" + objective + "'" +
                   (string.IsNullOrWhiteSpace(step.target) ? "" : " on '" + step.target + "'") +
                   " and explain the observed result before checking.";
             if(!blocked && assessment.stepsComplete)
@@ -337,11 +315,42 @@ namespace TutorStudy
                     practice = "Apply one design decision from this lesson to a small variation without assistance, then explain the result.";
                 }
             }
+            if(activeTask && observationOnly)
+                practice = "Predict the result, then compare it with what you can observe in the current work.";
 
-            var support = new List<string>();
-            for(int i = 0; i <= assistanceLevel && i < AssistanceLabels.Length; i++) support.Add(AssistanceLabels[i]);
-            if(recurring.Count > 0) support.Add("Caller-reported repeated attempts noted; lower difficulty and ask a smaller sub-question first.");
-            if(durableFailure) support.Add("Durable lesson attempts include failed or blocked outcomes; revisit the same objective with smaller support before advancing.");
+            bool verified = assessment.implementation == "verified";
+            string[] walkthrough = activeTask && !attemptFirst && !observationOnly && !verified
+                ? guide.howTo.Where(line => !TutorLessonGuide.IsCueLine(line)).ToArray()
+                : Array.Empty<string>();
+            string[] offeredCues = assistanceLevel > 0 ? cues : Array.Empty<string>();
+            string next;
+            if(blocked) next = "Complete prerequisite '" + pack.requires + "' first, then return to this objective.";
+            else if(complete) next = "Ask the learner to explain one design decision and apply it to a small variation without help.";
+            else if(requestedMode == "diagnostic") next = "Ask the learner to observe the current scene or behavior and describe what happens; do not change progress.";
+            else if(assessment.stepsComplete && assessment.evidencePending)
+                next = requestedMode == "review" ? "Next: review the evidence already available and identify what is still missing: " + MissingLabel(assessment) + "."
+                    : PendingNext(assessment, pendingCues, attemptFirst);
+            else if(checkpoint) next = ReviewNext(step, requestedMode, attemptFirst, retryHere, offeredCues, walkthrough, assistanceLevel);
+            else if(requestedMode == "review") next = "Ask the learner to justify why the current implementation meets or misses this objective before editing.";
+            else next = CodeEditorNext(step, requestedMode, verified, attemptFirst, retryHere, offeredCues, walkthrough, assistanceLevel);
+
+            var progressive = ProgressiveSteps(assistanceLevel, activeTask, observationOnly, attemptFirst,
+                retryHere, offeredCues, walkthrough);
+            var support = progressive.ToList();
+            if(activeTask && !observationOnly && hintRevealed)
+                support.Add("The learner has already revealed this step's hint in Tutor Study. Ask which part they want to try; do not repeat the hint.");
+            if(activeTask && !observationOnly && recurring.Count > 0)
+                support.Add("Caller-reported repeats are unverified; ask whether they apply to this step before adapting.");
+            var hint = new HintPlan {
+                available = hintAvailable,
+                revealed = hintRevealed,
+                rawHintDisclosed = false,
+                maxLevel = MaxAssistance,
+                learnerAction = verified && !complete
+                    ? "Verified observable steps advance in Tutor Study after a short DONE pulse when automatic progression is on; review checkpoints still need learner confirmation."
+                    : "A hidden hint can only be revealed by the learner through the Tutor Study Hint control.",
+                progressiveSteps = progressive
+            };
 
             var plan = new Plan {
                 version = LocalBridge.Version, generatedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
@@ -355,6 +364,7 @@ namespace TutorStudy
                 assessmentBoundary = "Automated checks measure setup and implementation evidence; they do not by themselves prove understanding or a learning deficiency. Setup checks, script implementation inspection, Play Mode runtime checks and learner review confirmation are separate evidence; review confirmation is never gameplay proof, and runtime or understanding remain separate assessments.",
                 adaptiveDifficulty = difficulty, practiceExercise = practice,
                 explanationBoundary = independent ? "Independent evidence: count this attempt as independent learning evidence only after the learner explains and verifies it."
+                    : attemptFirst ? "Attempt-first practice: keep walkthroughs off. This request does not mark the work as independent evidence."
                     : "AI-assisted practice: use for scaffolding and do not count as independent mastery evidence without a later unaided check.",
                 hint = hint, alternatives = alternatives.Take(3).ToArray(), progressiveSupport = support.ToArray(),
                 recurringMistakes = recurring.ToArray(), priorAttempts = history.ToArray(), observedFailures = observedFailures.ToArray(),
@@ -380,6 +390,7 @@ namespace TutorStudy
                     "Caller-reported history is unverified; durable attempts are read-only candidate evidence and neither proves mastery.",
                     "Safe-resume guidance never replays actions or mutates progress, scene state or attempt history.",
                     "Adaptive difficulty is a recommendation, not a mastery judgment.",
+                    "Concrete alternatives, validSolutions and expected evidence values are reference data; do not present them as cues or an independent walkthrough.",
                     "Assistance adaptation is a bounded learner-controlled recommendation; requested level is unchanged and no hint is revealed automatically.",
                     "Repeated-mistake, prerequisite and failure explanations are advisory; hypotheses are unproven and checks or assisted work never prove mastery."
                 }
@@ -423,7 +434,8 @@ namespace TutorStudy
                     ";setup=" + (assessment?.setupEvidence ?? "") + ";implementation=" + (assessment?.implementationEvidence ?? "") +
                     ";runtime=" + (assessment?.runtimeEvidence ?? "") + ";review=" + (assessment?.knowledgeEvidence ?? ""),
                 "guidance.independent=" + (attemptFirst ? "true" : "false") +
-                    ";cues=" + (pendingCues.Length == 0 ? "none" : string.Join(",", pendingCues)),
+                    ";cues=" + FormatCues(assessment.stepsComplete && assessment.evidencePending ? pendingCues :
+                        activeTask && !observationOnly ? offeredCues : Array.Empty<string>()),
                 "reviewConfirmationIsNotGameplayProof=true;evidenceSeparated=true;progressMutation=false"
             };
             plan.items = items.ToArray();
@@ -456,61 +468,108 @@ namespace TutorStudy
 
         private static string CueSuffix(string[] cues)
         {
-            if(cues == null || cues.Length == 0) return "";
-            return " Optional cues if asked: " + string.Join(", ", cues) + ".";
+            return cues.Length == 0 ? "" : " Optional cues if asked (offer only one): " + string.Join(", ", cues) + ".";
         }
 
-        private static string LowerFirst(string value)
-        {
-            if(string.IsNullOrEmpty(value)) return "";
-            return char.ToLowerInvariant(value[0]) + value.Substring(1);
-        }
+        private static string FormatCues(string[] cues) => cues.Length == 0 ? "none" : string.Join(",", cues);
 
-        private static string PendingNext(TutorTeaching.Assessment assessment, string[] cues)
+        private static string PendingNext(TutorTeaching.Assessment assessment, string[] cues, bool attemptFirst)
         {
             string[] missing = assessment?.missingEvidence ?? Array.Empty<string>();
             if(missing.Contains("implementation"))
-                return "Next: teach the missing implementation step so the script contains real behavior, then re-check it before treating setup checks as proof. Review confirmation is not implementation or runtime proof." + CueSuffix(cues);
+                return "Next: " + (attemptFirst
+                    ? "Ask the learner to inspect their implementation, choose one missing behavior to work on independently, and re-check it."
+                    : "Guide the learner through one missing implementation behavior, then re-check it.") +
+                    " Review confirmation is not implementation or runtime proof." + CueSuffix(cues);
             if(missing.Contains("runtime"))
-                return "Next: run or guide an actual Play Mode runtime check on the lesson targets; setup checks and a learner review confirmation are not gameplay proof." + CueSuffix(cues);
+                return "Next: ask the learner to run an actual Play Mode runtime check on the lesson targets and report the result; setup checks and a learner review confirmation are not gameplay proof." + CueSuffix(cues);
             if(missing.Contains("setup"))
                 return "Next: complete the remaining setup checks, then re-check the lesson." + CueSuffix(cues);
             return "Next: review the remaining required lesson evidence; setup checks and review confirmation are not gameplay proof.";
         }
 
-        private static string ReviewNext(Lessons.Step step, string[] cues)
+        private static string ReviewNext(Lessons.Step step, string mode, bool attemptFirst, bool retryHere,
+            string[] cues, string[] walkthrough, int assistanceLevel)
         {
             string kind = TutorTeaching.ReviewKind(step);
+            const string boundary = " A review confirmation is not gameplay proof.";
+            if(retryHere)
+                return "Ask the learner to show their checkpoint attempt and compare one observed result with the objective." +
+                    boundary + (mode == "review" ? "" : CueSuffix(cues));
             if(kind == "explain")
-                return "Ask the learner to explain the implementation in their own words; keep review learner-confirmed. A review confirmation is not gameplay proof.";
-            string prompt = LowerFirst(TutorTeaching.ReviewPrompt(step));
+                return "Ask the learner to explain one decision in their own words and point to evidence in their work." + boundary;
             if(kind == "test")
-                return "Ask the learner to " + prompt + ", report the observed result, and check the result without giving the full solution. A review confirmation is not gameplay proof." + CueSuffix(cues);
-            return "Ask the learner to " + prompt + " first without step-by-step instructions; check the learner's attempt without giving the full solution. A review confirmation is not gameplay proof." + CueSuffix(cues);
+                return "Ask the learner to predict what the test should show, then report what they observe." + boundary +
+                    GuidedAction(walkthrough, cues, assistanceLevel);
+            if(mode == "review")
+                return "Ask the learner to show the work they have so far and explain how they would verify it." + boundary;
+            if(attemptFirst)
+                return "Let the learner attempt this checkpoint independently first. Then ask them to show one result." +
+                    boundary + CueSuffix(cues);
+            return "Guide the learner through one small checkpoint action and ask them to report what changed." + boundary +
+                GuidedAction(walkthrough, cues, assistanceLevel);
         }
 
-        private static string CodeEditorNext(Lessons.Step step, string mode, TutorTeaching.Assessment assessment,
-            bool attemptFirst, string[] cues)
+        private static string CodeEditorNext(Lessons.Step step, string mode, bool verified,
+            bool attemptFirst, bool retryHere, string[] cues, string[] walkthrough, int assistanceLevel)
         {
             string task = TutorTeaching.IsCodeTask(step) ? "coding task" : "Editor task";
-            string suffix = CueSuffix(cues);
-            if(mode == "implement" && assessment.implementation == "verified")
-                return "Compare the current implementation with one alternative valid approach and explain the trade-off.";
-            if(mode == "practice" && assessment.implementation == "verified")
+            if(mode == "implement" && verified)
+                return "Ask the learner to describe one alternative to the verified implementation and explain the trade-off.";
+            if(mode == "practice" && verified)
                 return attemptFirst
-                    ? "Repeat a small variation of this objective without assistance, then explain the result." + suffix
-                    : "Guide a small variation of this objective one step at a time, asking the learner to report each result, then explain the outcome." + suffix;
-            if(mode == "implement")
+                    ? "Repeat a small variation of this objective without assistance, then explain the result." + CueSuffix(cues)
+                    : "Ask the learner to choose one requirement to vary, predict its effect, then try just that variation and compare.";
+            if(verified)
+                return "Ask the learner to explain the rule they used and how the result confirms it.";
+            if(retryHere)
                 return attemptFirst
-                    ? "Let the learner attempt one small implementation change independently first, without a guided recipe or full solution; offer at most one optional keyword cue if asked. Then ask them to re-check it and explain why it worked." + suffix
-                    : "Guide one visible implementation change toward this objective one step at a time, asking the learner to perform each action and report the result; stop before giving the full solution." + suffix;
-            if(mode == "practice")
-                return attemptFirst
-                    ? "Let the learner attempt a small variation of this " + task + " independently first without a guided recipe or full solution; offer at most one optional keyword cue if asked, then ask them to explain the result." + suffix
-                    : "Guide this " + task + " one step at a time, asking the learner to perform each action and report the result; stop before giving the full solution." + suffix;
-            return attemptFirst
-                ? "Let the learner attempt this " + task + " independently first, without a guided recipe or full solution; offer at most one optional keyword cue if asked. After the attempt, ask them to explain what they observed and check their work." + suffix
-                : "Guide this " + task + " one visible step at a time, asking the learner to perform each action and report the result; stop before giving the full solution." + suffix;
+                    ? "Ask the learner to show their attempt and choose one smaller part to retry on their own." + CueSuffix(cues)
+                    : "Ask the learner to show their attempt and report the first difference from the expected result before choosing a walkthrough action.";
+            if(attemptFirst)
+                return "Let the learner attempt " + (mode == "implement" ? "one small change for this " : "this ") +
+                    task + " independently first. Then ask what they expected and what happened." + CueSuffix(cues);
+            if(assistanceLevel < 2)
+                return "Ask the learner what should change and how they will tell whether it worked." + CueSuffix(cues);
+            return "Guide this " + task + " one visible step at a time. Ask the learner to perform the first action and report the result before continuing." +
+                GuidedAction(walkthrough, cues, assistanceLevel);
+        }
+
+        private static string GuidedAction(string[] walkthrough, string[] cues, int assistanceLevel)
+        {
+            if(assistanceLevel >= 4 && walkthrough.Length > 0) return " First action: " + walkthrough[0];
+            if(assistanceLevel >= 2 && cues.Length > 0) return " Start by locating " + cues[0] + " and inspecting the current state.";
+            return "";
+        }
+
+        private static string[] ProgressiveSteps(int level, bool activeTask, bool observationOnly, bool attemptFirst,
+            bool retryHere, string[] cues, string[] walkthrough)
+        {
+            if(!activeTask) return AssistanceLabels.Take(level + 1).ToArray();
+            if(observationOnly)
+                return new[] {
+                    "Ask what the learner expects to see.",
+                    "Ask which existing object or behavior would provide evidence.",
+                    "Compare the expected result with one observation.",
+                    "Ask the learner to report the exact value or behavior they saw.",
+                    "Check one other relevant observation before drawing a conclusion.",
+                    "Summarize the evidence and ask what remains uncertain."
+                }.Take(level + 1).ToArray();
+
+            bool hasWalkthrough = walkthrough.Length > 0;
+            return new[] {
+                "Ask the learner to state the expected result in their own words.",
+                cues.Length > 0 ? "If asked, offer just one concept cue: " + cues[0] + "."
+                    : "Ask which concept the learner thinks this objective is testing.",
+                retryHere ? "Ask which part of the attempt first differed from what they expected."
+                    : "Ask where the learner would look to check one part of the objective.",
+                "Ask the learner to report one actual observation and compare it with their prediction.",
+                hasWalkthrough ? "Use just one applicable action from the walkthrough and wait for the learner's result. Start here if needed: " + walkthrough[0]
+                    : "Ask the learner to isolate one smaller part and decide how to check it.",
+                hasWalkthrough ? "Walk through the applicable actions in order, waiting for a result after each: " + string.Join(" ", walkthrough)
+                    : (attemptFirst ? "Ask permission before switching to guided practice. Have the learner verify the result and try a variation unaided later."
+                        : "Ask the learner to verify the result and explain what they would repeat or change.")
+            }.Take(level + 1).ToArray();
         }
 
         private static Plan NoLessonPlan(string mode, int assistanceLevel, bool independent, string[] reportedHistory, string learner, string preference)
