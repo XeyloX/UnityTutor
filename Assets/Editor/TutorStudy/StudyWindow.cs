@@ -108,6 +108,7 @@ namespace TutorStudy
                        value.StartsWith("complete=",StringComparison.Ordinal)||value.StartsWith("kind=",StringComparison.Ordinal)||
                        value.StartsWith("target=",StringComparison.Ordinal)||value.StartsWith("step=",StringComparison.Ordinal)||
                        value.StartsWith("hintAvailable=",StringComparison.Ordinal)||value.StartsWith("hintRevealed=",StringComparison.Ordinal)||
+                       value.StartsWith("lessonPersistence=",StringComparison.Ordinal)||
                        value=="temporary=true")
                         items.Add(value);
             }catch(Exception e){ items.Add("lessonStatus=error:"+e.Message); }

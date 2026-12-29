@@ -321,7 +321,9 @@ namespace TutorStudy
         public static Response Inspect(Request q)
         {
             var scene = SceneManager.GetActiveScene();
-            if(!string.IsNullOrEmpty(q.action) && (UsesLessonDeveloper(q.action) || q.action.StartsWith("window.", StringComparison.Ordinal) || q.action == "context.snapshot" || q.action == "teaching.plan" || q.action == "learning.view"))
+            if(!string.IsNullOrEmpty(q.action) && (UsesLessonDeveloper(q.action) ||
+                q.action.StartsWith("window.", StringComparison.Ordinal) || q.action == "catalog" || q.action == "check" ||
+                q.action == "context.snapshot" || q.action == "teaching.plan" || q.action == "learning.view"))
                 Lessons.UseDeveloper(AuthenticatedProfile(q));
             var r = State(q, "OK", scene.isLoaded ? "Scene loaded" : "Waiting for scene");
             switch(q.action)

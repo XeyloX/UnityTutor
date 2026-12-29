@@ -73,12 +73,14 @@ namespace TutorStudy
         }
         [Serializable] private class TemporaryRecord
         {
-            public int schema=1;
+            public int schema;
             public Pack[] items;
         }
         private static readonly string Root=Path.GetFullPath(Path.Combine(Application.dataPath,".."));
         private static readonly string FileName=Path.Combine(Root,"UserSettings","TutorLessons-v1.json");
+        private static readonly string DeveloperPreferenceKey="TutorStudy.Lessons.Developer."+Hash128.Compute(Application.dataPath);
         private const int MaxTemporaryBytes=131072;
+        private const int MaxTemporaryRecordBytes=MaxTemporaryBytes*2+4096;
         private static readonly string[] LegacyKinds={"exists","selected","active","component","enabled","trigger","position","saved"};
         private static readonly string[] Kinds=LegacyKinds.Concat(new[]{"tag","layer","parent","componentAbsent","scale","rotation","prefabInstance","script","mesh","property","asset","folder","package","inputSystem","sceneOpen","scriptAsset","inputAction","inputBinding","inputComposite","reviewCheckpoint"}).ToArray();
         private static string activeFile=FileName;
@@ -91,6 +93,11 @@ namespace TutorStudy
         private static Pack temporary;
         private static Book book;
         private static string problem;
+        private static string progressNotice;
+        private static string temporaryNotice;
+        private static string temporarySourceSuffix;
+        private static bool temporaryLoadFailed;
+        private static string persistenceError;
         private static Vector2 scroll;
         private static readonly ConfirmationModel confirmation = new ConfirmationModel();
         private static readonly ConfirmationModel closeConfirmation = new ConfirmationModel();
@@ -99,6 +106,19 @@ namespace TutorStudy
         private static int pendingIndex=-1;
         private static string confirmationNotice;
         private static Vector2 welcomeScroll;
+
+        static Lessons()
+        {
+            // Restore the exact project-local profile before any lazy catalog load.
+            // An empty selector is the original local store; "default" is the
+            // bridge's existing named store. Keep both paths backward compatible.
+            string developer=EditorPrefs.GetString(DeveloperPreferenceKey,"");
+            if(ValidDeveloper(developer)){
+                activeFile=DeveloperStorage(developer);
+                ActiveDeveloper=developer.Length==0?"default":developer;
+            }
+        }
+
         public static Pack[] Starter() => new[]{
             new Pack{id="first-object",title="Build a checkpoint",steps=new[]{
                 new Step{text="In a practice scene, create a cube and name it Checkpoint.",kind="exists",target="Checkpoint",hint="Use GameObject > 3D Object > Cube and rename the object in the Hierarchy."},
@@ -436,9 +456,7 @@ namespace TutorStudy
             {
                 case "lessons.hint":
                     if(!snapshot.HintEnabled || !current.HintEnabled) return false;
-                    progress.hint=true;
-                    Save();
-                    return true;
+                    return TrySaveStep(progress,progress.index,true);
                 case "lessons.highlight":
                     if(!snapshot.HighlightEnabled || !current.HighlightEnabled) return false;
                     var target=HighlightTargetFor(step);
@@ -447,9 +465,7 @@ namespace TutorStudy
                     return TutorVisualGuidance.Reveal(target);
                 case "lessons.back":
                     if(!snapshot.BackEnabled || !current.BackEnabled || current.Index<=0) return false;
-                    progress.index--;
-                    progress.hint=false;
-                    Save();
+                    if(!TrySaveStep(progress,progress.index-1,false)) return false;
                     ClearPendingConfirmation();
                     ClearCloseConfirmation();
                     TutorLessonFlow.PauseAfterBack();
@@ -459,9 +475,7 @@ namespace TutorStudy
                     if(step.kind=="reviewCheckpoint")
                         return RequestReviewCheckpointConfirmation(active,progress.index);
                     if(!EvaluateWithPrerequisites(active,progress.index).passed) return false;
-                    progress.index++;
-                    progress.hint=false;
-                    Save();
+                    if(!TrySaveStep(progress,progress.index+1,false)) return false;
                     ClearPendingConfirmation();
                     ClearCloseConfirmation();
                     TutorLessonFlow.NotifyManualAdvance();
@@ -486,9 +500,7 @@ namespace TutorStudy
             if(!string.Equals(ActiveDeveloperStorage,snapshot.Storage,StringComparison.Ordinal)) return false;
             var progress=book.For(active);
             if(progress.index<active.steps.Length) return false;
-            progress.index=0;
-            progress.hint=false;
-            Save();
+            if(!TrySaveStep(progress,0,false)) return false;
             ClearPendingConfirmation();
             ClearCloseConfirmation();
             TutorLessonFlow.NotifyManualAdvance();
@@ -595,22 +607,54 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             ClearPendingConfirmation();
             ClearCloseConfirmation();
             details.Reset();
+            packs=null;
+            book=null;
             temporary=null;
+            problem=null;
+            progressNotice=null;
+            temporaryNotice=null;
+            temporarySourceSuffix=null;
+            temporaryLoadFailed=false;
+            persistenceError=null;
             autoHighlightKey=null;
             TutorLessonFlow.NotifyContextChanged();
             try{
                 var folder=Path.Combine(Root,"TutorialPacks","Lessons");
                 var custom=Directory.Exists(folder)?Directory.GetFiles(folder,"*.json").OrderBy(x=>x).Select(f=>JsonUtility.FromJson<Pack>(File.ReadAllText(f))).ToArray():Array.Empty<Pack>();
                 packs=Validate(Starter().Concat(custom).ToArray());
-                book=ProgressStore.Load<Book>(activeFile,ProgressStore.ValidBook);
-                if(book?.items==null || book.items.Any(x=>x==null)) throw new InvalidDataException("Unreadable lesson progress");
-                problem=null;
-                LoadTemporary();
-            }catch(Exception e){temporary=null;problem=e.Message;}
+            }catch(Exception e){problem=e.Message;return;}
+            try{
+                book=ProgressStore.Load<Book>(activeFile,ProgressStore.ValidBook,out string recoveredSuffix);
+                if(recoveredSuffix!=null)
+                    progressNotice="Restored lesson progress from a local checkpoint ("+recoveredSuffix+"). The latest step may need to be repeated.";
+            }catch(InvalidDataException){
+                problem="Saved lesson progress could not be recovered. The original files were kept.";
+                return;
+            }
+            LoadTemporary();
         }
         private static void Save()
         {
-            ProgressStore.Save(activeFile,book,ProgressStore.ValidBook);
+            try{
+                ProgressStore.Save(activeFile,book,ProgressStore.ValidBook);
+                persistenceError=null;
+            }catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidDataException){
+                persistenceError="Could not save lesson progress. Try the action again.";
+                throw;
+            }
+        }
+        private static bool TrySaveStep(Progress progress,int index,bool hint)
+        {
+            int previousIndex=progress.index;
+            bool previousHint=progress.hint;
+            progress.index=index;
+            progress.hint=hint;
+            try { Save(); return true; }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidDataException){
+                progress.index=previousIndex;
+                progress.hint=previousHint;
+                return false;
+            }
         }
         public static string[] Catalog()
         {
@@ -618,26 +662,24 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(problem!=null) throw new InvalidDataException(problem);
             return packs.Select(p=>p.id+" "+book.For(p).index+"/"+p.steps.Length).ToArray();
         }
+        private static bool ValidDeveloper(string id)=>
+            id.Length<=64 && id.All(c=>char.IsLetterOrDigit(c)||c=='.'||c=='_'||c=='-'||c=='@');
+        private static string DeveloperStorage(string id)
+        {
+            if(id.Length==0) return FileName;
+            using var hash=SHA256.Create();
+            string key=BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes("tutor-developer:"+id))).Replace("-","").Substring(0,16).ToLowerInvariant();
+            return Path.Combine(Root,"UserSettings","TutorTeaching-Profiles","TutorLessons-"+key+".json");
+        }
         public static void UseDeveloper(string developer)
         {
-            string id=(developer??"").Trim();
-            string target;
-            if(id.Length==0){
-                id="default"; target=FileName;
-            }else{
-                if(id.Length>64 || !id.All(c=>char.IsLetterOrDigit(c)||c=='.'||c=='_'||c=='-'||c=='@'))
-                    throw new ArgumentException("Developer id must be 1-64 portable characters.");
-                using var hash=SHA256.Create();
-                string key=BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes("tutor-developer:"+id))).Replace("-","").Substring(0,16).ToLowerInvariant();
-                target=Path.Combine(Root,"UserSettings","TutorTeaching-Profiles","TutorLessons-"+key+".json");
-            }
+            string selector=(developer??"").Trim();
+            if(!ValidDeveloper(selector)) throw new ArgumentException("Developer id must be 1-64 portable characters.");
+            string id=selector.Length==0?"default":selector;
+            string target=DeveloperStorage(selector);
             if(ActiveDeveloper==id && activeFile==target) return;
-            ClearPendingConfirmation();
-            ClearCloseConfirmation();
-            details.Reset();
+            EditorPrefs.SetString(DeveloperPreferenceKey,selector);
             ActiveDeveloper=id; activeFile=target;
-            temporary=null; packs=null; book=null; problem=null;
-            autoHighlightKey=null;
             Reload();
         }
         public static Pack FindPack(string id)
@@ -654,7 +696,14 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             return previous!=null && book.For(previous).index<previous.steps.Length;
         }
         public static int ProgressEntryCount()=>book?.items?.Count??0;
-        public static bool TemporaryActive => temporary!=null;
+        public static bool TemporaryActive
+        {
+            get
+            {
+                if(packs==null && problem==null) Reload();
+                return temporary!=null;
+            }
+        }
         private static Pack ClonePack(Pack pack) => string.IsNullOrEmpty(JsonUtility.ToJson(pack)) ? null : JsonUtility.FromJson<Pack>(JsonUtility.ToJson(pack));
         private static bool SamePack(Pack first,Pack second)
         {
@@ -662,7 +711,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             return string.Equals(JsonUtility.ToJson(first),JsonUtility.ToJson(second),StringComparison.Ordinal);
         }
         private static bool ValidTemporaryRecord(TemporaryRecord record)=>
-            record!=null && record.schema==1 && record.items!=null && record.items.Length==1 && record.items[0]!=null;
+            record!=null && record.schema==1 && record.items!=null && record.items.Length==1 && SafeTemporaryPack(record.items[0]);
         private static bool SafeTemporaryPack(Pack pack)
         {
             if(pack==null) return false;
@@ -670,33 +719,38 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 Validate(packs.Concat(new[]{pack}).ToArray());
                 if(packs.Any(p=>string.Equals(p.requires,pack.id,StringComparison.Ordinal))) return false;
                 return Encoding.UTF8.GetByteCount(JsonUtility.ToJson(pack))<=MaxTemporaryBytes;
-            }catch{return false;}
+            }catch(InvalidDataException){return false;}
         }
         private static void LoadTemporary()
         {
-            temporary=null;
-            string path=TemporaryFile;
             try{
-                if(!File.Exists(path)) return;
-                foreach(string candidate in new[]{path,path+".tmp",path+".previous"}){
-                    if(!File.Exists(candidate)) continue;
-                    var info=new FileInfo(candidate);
-                    if(info.Length>MaxTemporaryBytes*2+4096) return;
-                }
-                var record=ProgressStore.Load<TemporaryRecord>(path,ValidTemporaryRecord,false);
-                if(!ValidTemporaryRecord(record) || !SafeTemporaryPack(record.items[0])) return;
-                temporary=ClonePack(record.items[0]);
-            }catch{temporary=null;}
+                var record=ProgressStore.Load<TemporaryRecord>(TemporaryFile,ValidTemporaryRecord,
+                    out temporarySourceSuffix,MaxTemporaryRecordBytes);
+                temporary=record.items?[0];
+                if(temporarySourceSuffix!=null)
+                    temporaryNotice="Restored the temporary lesson from a local checkpoint ("+temporarySourceSuffix+").";
+            }catch(InvalidDataException){
+                temporaryLoadFailed=true;
+                temporaryNotice="The saved temporary lesson could not be recovered. The original files were kept.";
+            }
         }
         private static void DeleteTemporaryFiles()
         {
             string path=TemporaryFile;
-            Exception first=null;
-            foreach(string candidate in new[]{path,path+".tmp",path+".previous"}){
-                try{if(File.Exists(candidate)) File.Delete(candidate);}
-                catch(Exception e){first??=e;}
+            // Delete the copy that supplied the active lesson last. If another
+            // deletion fails, a subsequent reload can still restore the lesson.
+            string activeSuffix=temporarySourceSuffix??"";
+            try{
+                foreach(string suffix in new[]{".previous",".tmp",""})
+                    if(suffix!=activeSuffix) File.Delete(path+suffix);
+                File.Delete(path+activeSuffix);
+            }catch(DirectoryNotFoundException){
+                // A profile without a store directory has nothing to clear.
+            }catch(Exception e) when(e is IOException || e is UnauthorizedAccessException){
+                const string message="Could not remove the saved temporary lesson. Try closing it again.";
+                persistenceError=message;
+                throw new IOException(message,e);
             }
-            if(first!=null) throw new IOException("Could not remove the saved temporary lesson.",first);
         }
         public static string SetTemporary(Pack pack)
         {
@@ -709,8 +763,12 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(packs.Any(p=>string.Equals(p.requires,copy.id,StringComparison.Ordinal)))
                 throw new InvalidDataException("A saved lesson depends on this temporary lesson id.");
             var record=new TemporaryRecord{schema=1,items=new[]{copy}};
-            ProgressStore.Save(TemporaryFile,record,ValidTemporaryRecord);
+            ProgressStore.Save(TemporaryFile,record,ValidTemporaryRecord,MaxTemporaryRecordBytes);
             temporary=copy;
+            temporaryNotice=null;
+            temporarySourceSuffix=null;
+            temporaryLoadFailed=false;
+            persistenceError=null;
             ClearPendingConfirmation();
             ClearCloseConfirmation();
             details.Reset();
@@ -720,31 +778,37 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
         }
         public static void ClearTemporary()
         {
+            DeleteTemporaryFiles();
             ClearPendingConfirmation();
             ClearCloseConfirmation();
             details.Reset();
             temporary=null;
+            temporaryNotice=null;
+            temporarySourceSuffix=null;
+            temporaryLoadFailed=false;
+            persistenceError=null;
             ResetAutoHighlight();
-            DeleteTemporaryFiles();
             TutorLessonFlow.NotifyContextChanged();
         }
         public static string Select(string id)
         {
             Catalog();
             var pack=packs.FirstOrDefault(p=>p.id==id) ?? throw new ArgumentException("Unknown lesson");
-            ClearCloseConfirmation();
-            details.Reset();
-            if(temporary!=null){
-                ClearPendingConfirmation();
-                temporary=null;
-                ResetAutoHighlight();
-                DeleteTemporaryFiles();
-            }
-            if(book.selected!=pack.id) ClearPendingConfirmation();
+            string previous=book.selected;
             book.selected=pack.id;
-            Save();
-            ResetAutoHighlight();
-            TutorLessonFlow.NotifyContextChanged();
+            try { Save(); }
+            catch {
+                book.selected=previous;
+                throw;
+            }
+            if(temporary!=null) ClearTemporary();
+            else{
+                ClearCloseConfirmation();
+                details.Reset();
+                if(previous!=pack.id) ClearPendingConfirmation();
+                ResetAutoHighlight();
+                TutorLessonFlow.NotifyContextChanged();
+            }
             return pack.id;
         }
         public sealed class LibraryLesson
@@ -789,17 +853,28 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             public string[] items;
             public string detail;
         }
+        private static string PersistenceNotice =>
+            string.Join(" ",new[]{progressNotice,temporaryNotice,persistenceError}.Where(x=>!string.IsNullOrEmpty(x)));
+
+        private static CurrentLesson DescribeCurrent(IEnumerable<string> items,string detail)
+        {
+            string notice=PersistenceNotice;
+            if(!string.IsNullOrEmpty(notice)){
+                items=items.Append("lessonPersistence="+notice);
+                detail+=" "+notice;
+            }
+            return new CurrentLesson{items=items.ToArray(),detail=detail};
+        }
+
         public static CurrentLesson Current()
         {
             var pack=ResolveActivePack(out bool hasPack);
             if(!hasPack || pack==null){
-                return new CurrentLesson{
-                    items=new[]{
+                return DescribeCurrent(new[]{
                         "id=none","title=No lesson selected","selected=false","index=0","total=0","complete=false",
                         "prerequisite=none","temporary=false","kind=","step=","hintAvailable=false","hintRevealed=false"
                     },
-                    detail="Lesson none: no lesson selected. Ask your AI tutor to start or resume a lesson, or open the optional lesson library."
-                };
+                    "Lesson none: no lesson selected. Ask your AI tutor to start or resume a lesson, or open the optional lesson library.");
             }
             bool isTemporary=ReferenceEquals(pack,temporary);
             var progress=book.For(pack);
@@ -830,7 +905,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             }
             string detail="Lesson "+pack.id+" ("+pack.title+"): "+(complete?"complete":"step "+(index+1)+" of "+total)+(isTemporary?" [temporary]":"");
             if(previousPending) detail+="; prerequisite "+previous.id+" is incomplete";
-            return new CurrentLesson{items=items.ToArray(),detail=detail};
+            return DescribeCurrent(items,detail);
         }
         public static Check Inspect(string id,int index)
         {
@@ -867,7 +942,8 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 return false;
             }
             if(!closeConfirmation.Confirm(key)) return false;
-            ClearTemporary();
+            try { ClearTemporary(); }
+            catch(IOException) { return false; }
             return true;
         }
         public static bool CancelPendingUi()
@@ -920,11 +996,9 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             }
             string key=pendingPack.id+"|"+pendingIndex;
             if(!confirmation.Confirm(key)) return false;
-            progress.index++;
-            progress.hint=false;
-            Save();
             pendingPack=null;
             pendingIndex=-1;
+            if(!TrySaveStep(progress,progress.index+1,false)) return false;
             confirmationNotice=confirmation.LastNotice;
             TutorLessonFlow.NotifyManualAdvance();
             return true;
@@ -1034,17 +1108,22 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
         {
             var session=TutorAccessibilityUI.Active;
             if(session!=null && session.ConsumeCancel()) CancelPendingUi();
-            string progressNotice=ProgressStore.Notice;
-            string confirmNotice=confirmationNotice;
             if(packs==null && problem==null) Reload();
+            string confirmNotice=confirmationNotice;
+            string notice=PersistenceNotice;
+            if(!string.IsNullOrEmpty(notice))
+                TutorAccessibilityUI.Status(session,AccessibleStatus.Create(
+                    temporaryLoadFailed || persistenceError!=null?AccessibilityTone.Warning:AccessibilityTone.Info,notice));
+            if(temporaryLoadFailed && TutorAccessibilityUI.Button(session,"lessons.retry-temporary","Retry lesson restore")){
+                Reload();
+                return;
+            }
             if(problem!=null){
                 TutorVisualGuidance.ClearContext("study");
                 TutorLessonFlow.ResetInactive();
-                if(!string.IsNullOrEmpty(progressNotice))
-                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,progressNotice));
                 if(!string.IsNullOrEmpty(confirmNotice))
                     TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,confirmNotice));
-                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Error,"Lessons could not be loaded. Ask your AI tutor to check the lesson files."));
+                TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Error,problem));
                 if(TutorAccessibilityUI.Button(session,"lessons.reload","Try again")) Reload();
                 return;
             }
@@ -1053,8 +1132,6 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             catch(Exception){
                 TutorVisualGuidance.ClearContext("study");
                 TutorLessonFlow.ResetInactive();
-                if(!string.IsNullOrEmpty(progressNotice))
-                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,progressNotice));
                 if(!string.IsNullOrEmpty(confirmNotice))
                     TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,confirmNotice));
                 TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Error,"Lessons could not be loaded. Ask your AI tutor to check the lesson files."));
@@ -1064,8 +1141,6 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(pack==null){
                 TutorVisualGuidance.ClearContext("study");
                 TutorLessonFlow.ResetInactive();
-                if(!string.IsNullOrEmpty(progressNotice))
-                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,progressNotice));
                 if(!string.IsNullOrEmpty(confirmNotice))
                     TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,confirmNotice));
                 DrawWelcome(session);
@@ -1110,8 +1185,6 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
 
             scroll=TutorAccessibilityUI.BeginScrollView(scroll);
             try{
-                if(!string.IsNullOrEmpty(progressNotice))
-                    TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,progressNotice));
                 if(!string.IsNullOrEmpty(confirmNotice))
                     TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Info,confirmNotice));
                 if(EditorApplication.isCompiling || EditorApplication.isUpdating)
