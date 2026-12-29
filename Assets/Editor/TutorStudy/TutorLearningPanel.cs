@@ -208,7 +208,9 @@ namespace TutorStudy
                         view.keywordCues = assess.evidencePending ? PendingCues(assess) : Array.Empty<string>();
                         view.reviewKind = "evidence";
                         view.independentPractice = TutorTeaching.IndependentPractice;
-                        view.nextAction = assess.evidencePending ? PendingNextAction(assess) : "No further action required.";
+                        view.nextAction = assess.evidencePending
+                            ? (view.language == "he" ? "השלב הבא: " : "Next: ") + PendingNextAction(assess, view.language)
+                            : "No further action required.";
                         view.instruction = view.nextAction;
                         view.boundary = assess.evidenceBoundary;
                         view.hintAvailable = false; view.hintRevealed = false;
@@ -225,7 +227,6 @@ namespace TutorStudy
                         ApplyEvidence(view, assess);
                         view.expected = Expected(step); view.actual = Actual(step, check);
                         view.instruction = step.kind == "reviewCheckpoint" ? ReviewInstruction(pack, step) : step.text;
-                        view.feedback = assess.blocked ? "Complete the prerequisite lesson first." : Feedback(step, check);
                         view.hintAvailable = !string.IsNullOrWhiteSpace(step.hint); view.hintRevealed = progress.hint;
                         view.hintTextIncluded = false; view.rawHintDisclosed = false;
                         view.classification = Classify(assess);
@@ -236,7 +237,17 @@ namespace TutorStudy
                         view.keywordCues = guide.keywordCues ?? Array.Empty<string>();
                         view.independentPractice = guide.independentPractice;
                         view.reviewKind = step.kind == "reviewCheckpoint" ? TutorTeaching.ReviewKind(step) : "";
-                        view.nextAction = NextAction(step, check);
+                        if(assess.blocked)
+                            view.feedback = view.nextAction = "Complete the prerequisite lesson first.";
+                        else if(TutorTeaching.IsCodeTask(step))
+                            view.feedback = view.nextAction = CodeTaskNextAction(step,
+                                new Lessons.Check {passed = assess.checkPassed, detail = assess.detail}, FindScriptEvidence(step, assess),
+                                view.independentPractice, view.language);
+                        else
+                        {
+                            view.feedback = Feedback(step, check);
+                            view.nextAction = NextAction(step, check);
+                        }
                         view.boundary = assess.blocked ? "Prerequisite incomplete; complete prerequisite evidence before advancing." :
                             step.kind == "reviewCheckpoint" ? "Review checkpoint is a learner attestation, not automated verification." :
                             "Implementation evidence is verified separately from knowledge; explanations may distinguish implementation defects from learning gaps.";
@@ -316,16 +327,68 @@ namespace TutorStudy
         }
         public static string ExpectedText(Lessons.Step step) => Expected(step);
         public static string ActualText(Lessons.Step step, Lessons.Check check) => Actual(step, check);
-        private static string PendingNextAction(TutorTeaching.Assessment assess)
+        internal static string PendingNextAction(TutorTeaching.Assessment assess, string language)
         {
             string[] missing = assess?.missingEvidence ?? Array.Empty<string>();
+            bool hebrew = language == "he";
             if(missing.Contains("implementation"))
-                return "Next: ask your tutor to guide the missing implementation in your script, then re-check it. Review confirmation is not implementation or gameplay proof.";
+            {
+                if(missing.Contains("runtime"))
+                    return hebrew ? "השלימו את המימוש לפני הבדיקה במצב Play Mode." :
+                        "Finish the implementation before checking it in Play Mode.";
+                return hebrew ? "השלימו את המימוש בקוד." : "Finish the implementation in your script.";
+            }
             if(missing.Contains("runtime"))
-                return "Next: ask your tutor to run a Play Mode runtime check on the lesson targets. Setup checks and review confirmation are not gameplay proof.";
+                return hebrew ? "בקשו מהמדריך להריץ את בדיקת השיעור במצב Play Mode." :
+                    "Ask your tutor to run the Play Mode check for this lesson.";
             if(missing.Contains("setup"))
-                return "Next: complete the remaining setup checks, then re-check the lesson.";
-            return "Next: ask your tutor to review the remaining lesson evidence.";
+                return hebrew ? "השלימו את הגדרות השיעור שעדיין חסרות." : "Complete the remaining setup checks.";
+            return hebrew ? "בקשו מהמדריך לבדוק מה עדיין חסר בשיעור." : "Ask your tutor to check the remaining lesson evidence.";
+        }
+
+        private static TutorLessonEvidence.ScriptInspection FindScriptEvidence(Lessons.Step step, TutorTeaching.Assessment assess)
+        {
+            string path = (step.target ?? "").Trim().Replace('\\', '/');
+            string type = (step.value ?? "").Trim();
+            return assess.evidence?.scripts?.FirstOrDefault(script =>
+                string.Equals(script.path, path, StringComparison.OrdinalIgnoreCase) &&
+                (type.Length == 0 || string.Equals(script.typeName, type, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        internal static string CodeTaskNextAction(Lessons.Step step, Lessons.Check check,
+            TutorLessonEvidence.ScriptInspection script, bool independent, string language)
+        {
+            bool hebrew = language == "he";
+            string detail = check?.detail ?? "";
+            if(detail.StartsWith("Earlier step ", StringComparison.Ordinal))
+                return hebrew ? "השלימו קודם את השלב הקודם שעדיין דורש תיקון." : detail;
+            if(detail == "Use a project-relative Assets/ path.")
+                return hebrew ? "השתמשו בנתיב יחסי לתיקיית הפרויקט שמתחיל ב־Assets/." : detail;
+
+            // Missing and unreadable files both have sourceAvailable=false; only
+            // the inspector's explicit missing-file result warrants creating one.
+            if(script?.summary?.StartsWith("Script file was not found at ", StringComparison.Ordinal) == true)
+                return hebrew ? "צרו את הסקריפט בנתיב " + step.target + "." : "Create the script at " + step.target + ".";
+            if(script != null && !script.sourceAvailable)
+                return hebrew ? "בדקו שאפשר לפתוח את קובץ הסקריפט בעורך הקוד." : "Check that the script can be opened in your code editor.";
+            if(check?.passed == false)
+                return hebrew ? "בדקו שהסקריפט מתקמפל עם שם המחלקה שנדרש במשימה." :
+                    "Check that the script compiles with the class name required by this task.";
+            if(script?.stub == true)
+            {
+                if(independent)
+                    return hebrew ? "השלימו בעצמכם את המתודות הריקות." : "Fill in the empty methods yourself.";
+                return hebrew ? "ממשו את ההתנהגות הנדרשת במתודות הריקות." : "Implement the task behavior in the empty methods.";
+            }
+            if(check?.passed == true && script?.verified == true)
+            {
+                if(independent)
+                    return hebrew ? "בקשו משוב על הניסיון שלכם בלי לקבל את הפתרון המלא." :
+                        "Ask for feedback on your attempt without seeing the full solution.";
+                return hebrew ? "בקשו מהמדריך לבדוק את הקוד שכתבתם." : "Ask your tutor to review your code.";
+            }
+            return hebrew ? "בדקו שהסקריפט מכיל את ההתנהגות שנדרשת במשימה." :
+                "Check that the script contains the behavior this task asks for.";
         }
 
         private static string[] PendingHowTo(TutorTeaching.Assessment assess)
@@ -581,10 +644,11 @@ namespace TutorStudy
             }
             if(view.status == "evidence-pending")
             {
-                TutorAccessibilityUI.Status(session, AccessibleStatus.Create(AccessibilityTone.Warning, string.IsNullOrWhiteSpace(view.feedback) ? "Steps finished; required evidence pending." : view.feedback));
+                TutorAccessibilityUI.Status(session, AccessibleStatus.Create(AccessibilityTone.Warning, string.IsNullOrWhiteSpace(view.nextAction) ? "Steps finished; required evidence pending." : view.nextAction));
                 return;
             }
-            AccessibilityTone tone = view.status == "verified" ? AccessibilityTone.Success :
+            AccessibilityTone tone = view.kind == "scriptAsset" ? AccessibilityTone.Neutral :
+                view.status == "verified" ? AccessibilityTone.Success :
                 view.status == "blocked" || view.status == "unavailable" || view.status == "needs-work" ? AccessibilityTone.Neutral :
                 AccessibilityTone.Info;
             TutorAccessibilityUI.Status(session, AccessibleStatus.Create(tone, view.feedback));

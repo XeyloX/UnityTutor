@@ -103,6 +103,9 @@ namespace TutorStudy
         private static readonly ConfirmationModel confirmation = new ConfirmationModel();
         private static readonly ConfirmationModel closeConfirmation = new ConfirmationModel();
         private static readonly LessonDetailsState details = new LessonDetailsState();
+        private static Step feedbackScriptStep;
+        private static TutorLessonEvidence.ScriptInspection feedbackScript;
+        private static double feedbackScriptRefreshAt;
         private static Pack pendingPack;
         private static int pendingIndex=-1;
         private static string confirmationNotice;
@@ -1140,6 +1143,18 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 }
             }catch(Exception){ }
         }
+        private static TutorLessonEvidence.ScriptInspection CodeTaskEvidence(Step step)
+        {
+            // Source inspection reads and parses a file. Refresh at most once
+            // per second on the same task rather than at IMGUI's event rate.
+            double now=EditorApplication.timeSinceStartup;
+            if(!ReferenceEquals(feedbackScriptStep,step) || now>=feedbackScriptRefreshAt){
+                feedbackScript=TutorLessonEvidence.InspectScript(step.target,step.value);
+                feedbackScriptStep=step;
+                feedbackScriptRefreshAt=now+1d;
+            }
+            return feedbackScript;
+        }
         public static void Draw()
         {
             var session=TutorAccessibilityUI.Active;
@@ -1256,14 +1271,13 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                     try{
                         TutorAccessibilityUI.TaskHeading(session,evidencePending?"Steps finished - evidence pending":"Lesson complete");
                         if(evidencePending){
+                            string language=TutorLearningPanel.LanguageFor(pack);
                             GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
                             TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Warning,
-                                LessonTaskPresentation.PendingEvidenceNextAction(doneAssess.missingEvidence,doneAssess.implementationEvidence,doneAssess.runtimeEvidence)));
-                            string missing=doneAssess.missingEvidence!=null && doneAssess.missingEvidence.Length>0
-                                ?"Missing: "+string.Join(", ",doneAssess.missingEvidence)+". Review confirmation is not gameplay proof."
-                                :"Review confirmation is not gameplay proof.";
+                                TutorLearningPanel.PendingNextAction(doneAssess,language)));
                             GUILayout.Space(AccessibilityLayout.EvidenceLineGap);
-                            TutorAccessibilityUI.Label(session,missing,mini:true,muted:true);
+                            TutorAccessibilityUI.Label(session,language=="he"?"אישור הבדיקה אינו הוכחה שהמשחק פועל כמצופה.":
+                                "Review confirmation is not gameplay proof.",mini:true,muted:true);
                         }else{
                             GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
                             TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Success,pack.steps.Any(s=>s.kind=="reviewCheckpoint")
@@ -1293,45 +1307,47 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 }
 
                 TryAutoHighlight(pack,progress.index);
-                bool independent=!prerequisiteBlocked && complete==false && step!=null && TutorPractice.Independent;
+                bool independent=TutorTeaching.IndependentPractice;
                 try{
                     TutorAccessibilityUI.TaskPanelBegin(session);
                     if(step.kind=="reviewCheckpoint"){
-                        var reviewGuide=TutorLessonGuide.For(pack,progress.index,step);
-                        var heading=TutorLearningPanel.ReviewInstruction(pack,step);
-                        TutorAccessibilityUI.TaskHeading(session,heading);
-                        var feedback=TutorLearningPanel.Feedback(step,result);
-                        if(feedback!=heading)
-                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Neutral,feedback));
+                        var reviewGuide=TutorLessonGuide.For(pack,progress.index,step,independent);
+                        TutorAccessibilityUI.TaskHeading(session,TutorLearningPanel.ReviewInstruction(pack,step,independent));
+                        if(result.detail?.StartsWith("Earlier step ",StringComparison.Ordinal)==true)
+                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Warning,result.detail));
                         if(independent){
                             DrawKeywordCues(session,reviewGuide,step);
                             GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
-
                             DrawWalkthroughDisclosure(session,reviewGuide,environmentReady);
                         }else{
-
                             DrawWalkthrough(session,reviewGuide,3f);
                         }
                     }
                     else{
                         var guide=TutorLessonGuide.For(pack,progress.index,step,false);
                         TutorAccessibilityUI.TaskHeading(session,guide.title);
+                        bool codeTask=TutorTeaching.IsCodeTask(step);
+                        if(codeTask){
+                            var script=CodeTaskEvidence(step);
+                            string action=TutorLearningPanel.CodeTaskNextAction(step,result,script,independent,TutorLearningPanel.LanguageFor(pack));
+                            if(!string.Equals(action,guide.title,StringComparison.Ordinal))
+                                TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Neutral,action));
+                            if(guide.howTo.Contains(action))
+                                guide.howTo=guide.howTo.Where(line=>line!=action).ToArray();
+                        }
                         if(independent){
                             DrawKeywordCues(session,guide,step);
                             GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
-                            var flow=TutorLessonFlow.Current();
-                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,result.passed?"DONE":TutorLearningPanel.Feedback(step,result)));
-                            if(result.passed && (flow.state=="paused" || flow.state=="blocked") && !string.IsNullOrEmpty(flow.message))
-                                TutorAccessibilityUI.Label(session,flow.message,mini:true,muted:true);
-                            DrawWalkthroughDisclosure(session,guide,environmentReady);
                         }else{
                             DrawWalkthrough(session,guide,2f);
                             GUILayout.Space(2);
-                            var flow=TutorLessonFlow.Current();
-                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,result.passed?"DONE":TutorLearningPanel.Feedback(step,result)));
-                            if(result.passed && (flow.state=="paused" || flow.state=="blocked") && !string.IsNullOrEmpty(flow.message))
-                                TutorAccessibilityUI.Label(session,flow.message,mini:true,muted:true);
                         }
+                        if(!codeTask)
+                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,result.passed?"DONE":TutorLearningPanel.Feedback(step,result)));
+                        var flow=TutorLessonFlow.Current();
+                        if(result.passed && (flow.state=="paused" || flow.state=="blocked") && !string.IsNullOrEmpty(flow.message))
+                            TutorAccessibilityUI.Label(session,flow.message,mini:true,muted:true);
+                        if(independent) DrawWalkthroughDisclosure(session,guide,environmentReady);
                     }
                     if(progress.index==pack.steps.Length-1){
                         TutorAccessibilityUI.Label(session,step.kind=="reviewCheckpoint"
@@ -1351,7 +1367,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                                 new TutorAccessibilityButton{Id="lessons.cancel-review",Label="Cancel",Enabled=environmentReady,Toolbar=true,OnClick=()=>CancelPendingConfirmation()}
                             });
                         }
-                        else{
+                        else if(progress.index<pack.steps.Length-1){
                             TutorAccessibilityUI.Label(session,"After review, select Next to confirm.",mini:true,muted:true);
                         }
                     }
