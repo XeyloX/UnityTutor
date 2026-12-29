@@ -636,7 +636,6 @@ namespace TutorStudy
                 if(!evidence.runtime.hasRecord || evidence.runtime.status == "unavailable")
                 {
                     evidence.runtimeEvidence = "not-verified";
-                    evidence.runtime.summary = evidence.runtime.summary;
                     evidence.runtimeVerified = false;
                 }
                 else if(!relevantFound)

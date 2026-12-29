@@ -29,7 +29,7 @@ namespace TutorStudy
 #if UNITY_7000_0_OR_NEWER
             return unchecked((long)EntityId.ToULong(Selection.activeEntityId));
 #else
-            return Selection.activeInstanceID;
+            return ObjectId(Selection.activeObject);
 #endif
         }
 
