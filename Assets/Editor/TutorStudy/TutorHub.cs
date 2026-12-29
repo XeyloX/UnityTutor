@@ -506,6 +506,18 @@ namespace TutorStudy
         }
     }
 
+    public static class TutorPractice
+    {
+        private static string PreferenceKey => "TutorStudy.Practice." +
+            Hash128.Compute(Application.dataPath + "|" + Lessons.ActiveDeveloperStorage).ToString();
+
+        public static bool Independent
+        {
+            get => EditorPrefs.GetBool(PreferenceKey, false);
+            set => EditorPrefs.SetBool(PreferenceKey, value);
+        }
+    }
+
     // Serialized inside StudyWindow so Settings scroll and advanced disclosure
     // survive domain reload independently from Lesson and Review scroll state.
     [Serializable]
@@ -539,6 +551,11 @@ namespace TutorStudy
 
                 GUILayout.Space(6);
                 TutorAccessibilityUI.Label(session, "Learning", bold: true);
+                Toggle(session, "settings.independent", "Independent practice", TutorPractice.Independent,
+                    value => { TutorPractice.Independent = value; repaint?.Invoke(); });
+                TutorAccessibilityUI.Label(session, TutorPractice.Independent
+                    ? "Try the task first. Ask for hints or a check when ready."
+                    : "Guided practice shows step-by-step instructions. Switch modes anytime without losing progress.", muted: true);
                 Toggle(session, "settings.evidence", "Detailed evidence guidance", TutorHub.ShowEvidenceSummary, v => TutorHub.ShowEvidenceSummary = v);
                 Toggle(session, "settings.auto-highlight", "Auto-highlight the verified target when trusted", TutorHub.AutoHighlight, v => TutorHub.AutoHighlight = v);
                 Toggle(session, "settings.auto-advance", "Advance verified steps automatically", TutorHub.AutoAdvance, v => { TutorHub.AutoAdvance = v; if(repaint != null) repaint(); });
