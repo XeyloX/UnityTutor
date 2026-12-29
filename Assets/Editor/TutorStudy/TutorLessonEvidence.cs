@@ -32,6 +32,47 @@ namespace TutorStudy
             "wasd", "moves the player", "move the player", "movement check", "jump", "pressing the key", "apply movement"
         };
         private static readonly HashSet<string> LifecycleSet = new HashSet<string>(TutorCodeAnalysis.LifecycleNames, StringComparer.Ordinal);
+        private const string Identifier = @"[A-Za-z_]\w*";
+        private const string TypeName = @"[A-Za-z_][\w<>,\[\]\?\.]*";
+        private static readonly Regex MethodDeclaration = new Regex(
+            @"(?:^|[\s;{}])(?<modifiers>(?:(?:public|private|protected|internal|static|virtual|override|sealed|async|extern|unsafe|new|partial|abstract)\s+)*)" +
+            @"(?<ret>" + TypeName + @")\s+(?<name>" + Identifier + @")\s*(?<generic><[^{}();]+>)?\s*\((?<args>[^)]*)\)\s*(?<term>\{|=>)",
+            RegexOptions.CultureInvariant);
+        private static readonly Regex LocalDeclaration = new Regex(
+            @"(?:^|[;{(])\s*(?:const\s+)?" + TypeName + @"\s+(?<name>" + Identifier + @")\s*(?==(?!=|>)|[:,;)])");
+        private static readonly Regex ScopedDeclaration = new Regex(
+            @"(?:\b(?:is|out)\s+" + TypeName + @"\s+(?<name>" + Identifier + @")|\bforeach\s*\(\s*" +
+            TypeName + @"\s+(?<name>" + Identifier + @")\s+in\b)");
+        private static readonly Regex ControlledStatement = new Regex(@"\G(?<kind>if|while|for|foreach)\s*\(");
+        private static readonly Regex ElseStatement = new Regex(@"\Gelse\b\s*");
+        private static readonly Regex ExitStatement = new Regex(@"^(?<kind>return|throw|yield\s+break)\b");
+        private static readonly Regex PlaceholderThrow = new Regex(
+            @"^throw\s+new\s+(?:(?:global\s*::\s*)?System\s*\.\s*)?Not(?:Implemented|Supported)Exception\s*\(");
+        private static readonly Regex PlaceholderValue = new Regex(@"^(?:null|true|false|~|default(?:\s*\([^()]+\))?)?$");
+        private static readonly Regex Invocation = new Regex(
+            @"^(?<target>(?:global\s*::\s*)?" + Identifier + @"(?:\s*(?:\?\.|\.)\s*" + Identifier + @")*)\s*\(");
+        private const string Location = @"(?<root>" + Identifier + @")(?:(?:\s*\.\s*" + Identifier + @")|\s*\[[^\[\]]+\])*";
+        private static readonly Regex StateWrite = new Regex(
+            @"^(?:(?:\+\+|--)\s*" + Location + @"\s*$|" + Location + @"\s*(?<op>\+\+|--|(?:<<|>>|\?\?|[-+*/%&|^])?=(?!=|>)))");
+        private static readonly Regex DiagnosticCall = new Regex(
+            @"^(?:global::)?(?:(?:UnityEngine\.)?Debug\.(?:Log|LogFormat|LogWarning|LogWarningFormat|LogError|LogErrorFormat|LogException|Assert|AssertFormat|LogAssertion|LogAssertionFormat|DrawLine|DrawRay)|(?:System\.)?Console\.(?:Write|WriteLine))$");
+        // Operation names are only lexical hints; arbitrary external calls stay unresolved.
+        private static readonly HashSet<string> MutationCalls = new HashSet<string>(new[] {
+            "Move", "SimpleMove", "MovePosition", "MoveRotation", "Translate", "Rotate", "RotateAround",
+            "AddForce", "AddRelativeForce", "AddTorque", "SetPositionAndRotation", "SetParent",
+            "SetActive", "SetTrigger", "ResetTrigger", "SetBool", "SetFloat", "SetInteger", "PlayOneShot"
+        }, StringComparer.Ordinal);
+
+        [Flags]
+        private enum BodyEvidence { Empty = 0, Logging = 1, Placeholder = 2, Local = 4, Ambiguous = 8, Work = 16 }
+
+        private sealed class SourceMethod
+        {
+            public string Name;
+            public bool Lifecycle, Delegatable, Overloaded;
+            public BodyEvidence Evidence;
+            public readonly HashSet<string> Calls = new HashSet<string>(StringComparer.Ordinal);
+        }
 
         [Serializable]
         public class ScriptInspection
@@ -301,10 +342,7 @@ namespace TutorStudy
 
         public static string[] RuntimeWordsForTest => RuntimeWords.ToArray();
 
-        // Lightweight lexical source scanner. Deliberately does not attempt a
-        // full C# parser; it only answers whether the named behaviour class
-        // has executable method bodies or only empty/placeholder lifecycle
-        // methods, and never mutates assets.
+        // Read-only structural evidence for the named class; no compiler binding or execution.
         public static ScriptInspection InspectSource(string relativePath, string source, string typeName)
         {
             string path = Sanitize((relativePath ?? "").Replace('\\', '/'), 160);
@@ -314,11 +352,13 @@ namespace TutorStudy
                 methods = Array.Empty<string>(), emptyMethods = Array.Empty<string>(), implementedMethods = Array.Empty<string>()
             };
             if(string.IsNullOrWhiteSpace(source)) { result.summary = "Script source is unavailable."; return result; }
-            string sanitized = StripCommentsAndStrings(source, out bool unterminated);
-            int openBrace = sanitized.Count(c => c == '{'), closeBrace = sanitized.Count(c => c == '}');
-            int openParen = sanitized.Count(c => c == '('), closeParen = sanitized.Count(c => c == ')');
-            result.balanced = !unterminated && openBrace == closeBrace && openParen == closeParen;
+            if(source.Length > MaxSourceBytes) { result.summary = "Script source exceeds the bounded inspection limit."; return result; }
+            var lex = TutorSourceLexer.Lex(source);
+            if(lex.Truncated) { result.summary = "Script source exceeds the bounded token limit."; return result; }
+            result.balanced = !lex.Unterminated && lex.OpenBraces == lex.CloseBraces &&
+                lex.OpenParens == lex.CloseParens && lex.OpenBrackets == lex.CloseBrackets;
             if(!result.balanced) { result.summary = "Script delimiters are unbalanced; implementation could not be verified."; return result; }
+            string sanitized = MaskSource(source, lex.Tokens, out bool conditional);
             if(wanted.Length == 0)
             {
                 var any = Regex.Match(sanitized, @"\bclass\s+([A-Za-z_]\w*)\b");
@@ -341,145 +381,317 @@ namespace TutorStudy
                 if(body[i] == '{') d++;
                 else if(body[i] == '}') d = Math.Max(0, d - 1);
             }
-            var methodRegex = new Regex(@"(?:^|[\s;{}])(?:(?:public|private|protected|internal|static|virtual|override|sealed|async|extern|unsafe|new|partial|abstract)\s+)*(?<ret>[A-Za-z_][\w<>,\[\]\?\.]*)\s+(?<name>[A-Za-z_]\w*)\s*\((?<args>[^)]*)\)\s*(?<term>\{|=>)", RegexOptions.CultureInvariant);
-            int methodCount = 0, nonEmptyCount = 0;
-            var methods = new List<string>();
+            var methods = new List<SourceMethod>();
+            var byName = new Dictionary<string, SourceMethod>(StringComparer.Ordinal);
+            foreach(Match m in MethodDeclaration.Matches(body))
+            {
+                if(depth[m.Groups["ret"].Index] != 0) continue;
+                string name = m.Groups["name"].Value;
+                if(byName.TryGetValue(name, out var existing))
+                {
+                    existing.Overloaded = true;
+                    continue;
+                }
+                if(methods.Count == 64)
+                {
+                    result.summary = "Too many methods for bounded inspection; review the implementation in the named class.";
+                    return result;
+                }
+                bool block = m.Groups["term"].Value == "{";
+                int start = m.Index + m.Length;
+                int end = block ? FindMatchingBrace(body, start - 1) : FindExpressionEnd(body, start);
+                string arguments = m.Groups["args"].Value;
+                string returnType = m.Groups["ret"].Value;
+                var method = new SourceMethod {
+                    Name = name,
+                    Lifecycle = LifecycleSet.Contains(name) || RuntimeHooks.Contains(name, StringComparer.Ordinal),
+                    Delegatable = !m.Groups["generic"].Success && returnType == "void" && string.IsNullOrWhiteSpace(arguments) &&
+                        !Regex.IsMatch(m.Groups["modifiers"].Value, @"\b(?:virtual|override|async|partial)\b")
+                };
+                if(end < start || conditional || method.Lifecycle && Regex.IsMatch(m.Groups["modifiers"].Value, @"\bstatic\b"))
+                    method.Evidence = BodyEvidence.Ambiguous;
+                else
+                    InspectBody(body.Substring(start, end - start), arguments, !block, returnType != "void", method);
+                methods.Add(method);
+                byName.Add(name, method);
+            }
+            bool hasLifecycle = methods.Any(m => m.Lifecycle);
             var empty = new List<string>();
             var implemented = new List<string>();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach(Match m in methodRegex.Matches(body))
+            var unclear = new List<string>();
+            BodyEvidence stubKinds = BodyEvidence.Empty;
+            foreach(var method in methods)
             {
-                int retIndex = m.Groups["ret"].Index;
-                if(retIndex < 0 || retIndex >= depth.Length || depth[retIndex] != 0) continue;
-                string name = m.Groups["name"].Value;
-                if(name == "if" || name == "for" || name == "foreach" || name == "while" || name == "switch" || name == "catch" || name == "using" || name == "lock") continue;
-                if(!seen.Add(name)) continue;
-                if(methodCount >= 64) break;
-                methodCount++;
-                string rawBody = "";
-                bool stub;
-                int termIndex = m.Groups["term"].Index;
-                if(m.Groups["term"].Value == "{")
+                var evidence = FollowCalls(method, byName, new HashSet<string>(), new HashSet<string>());
+                bool root = !hasLifecycle || method.Lifecycle;
+                if((evidence & BodyEvidence.Work) != 0)
                 {
-                    int close = FindMatchingBrace(body, termIndex);
-                    if(close > termIndex) rawBody = body.Substring(termIndex + 1, close - termIndex - 1);
-                    stub = IsStubBody(rawBody);
+                    if(root) implemented.Add(method.Name);
+                }
+                else if((evidence & BodyEvidence.Ambiguous) != 0 || evidence == BodyEvidence.Local)
+                {
+                    if(root) unclear.Add(method.Name);
                 }
                 else
                 {
-                    int end = FindExpressionEnd(body, m.Index + m.Length);
-                    if(end > m.Index + m.Length) rawBody = body.Substring(m.Index + m.Length, end - (m.Index + m.Length));
-                    string norm = Regex.Replace(rawBody ?? "", @"\s+", "").TrimEnd(';');
-                    stub = norm.Length == 0 || norm == "default" || Regex.IsMatch(norm, @"^default\(.+\)$") || Regex.IsMatch(norm, @"^thrownewNotImplementedException(?:\(\))?$");
-                }
-                if(methods.Count < MaxMethods) methods.Add(name);
-                if(stub)
-                {
-                    if(empty.Count < MaxMethods) empty.Add(name);
-                }
-                else
-                {
-                    nonEmptyCount++;
-                    if(implemented.Count < MaxMethods) implemented.Add(name);
+                    empty.Add(method.Name);
+                    if(root) stubKinds |= evidence;
                 }
             }
-            result.methodCount = methodCount;
-            result.nonEmptyMethodCount = nonEmptyCount;
-            result.methods = methods.ToArray();
-            result.emptyMethods = empty.ToArray();
-            result.implementedMethods = implemented.ToArray();
-            if(nonEmptyCount > 0)
+            result.methodCount = methods.Count;
+            result.nonEmptyMethodCount = implemented.Count;
+            result.methods = methods.Select(m => m.Name).Take(MaxMethods).ToArray();
+            result.emptyMethods = empty.Take(MaxMethods).ToArray();
+            result.implementedMethods = implemented.Take(MaxMethods).ToArray();
+            var emptyRoots = empty.Where(name => !hasLifecycle || byName[name].Lifecycle).ToList();
+            if(implemented.Count > 0)
             {
                 result.state = "verified"; result.verified = true;
-                result.summary = "Executable method code found in " + string.Join(", ", implemented.Take(6).ToArray()) + ".";
-                if(empty.Count > 0) result.summary += " Still empty: " + string.Join(", ", empty.Take(6).ToArray()) + ".";
+                result.summary = "Static implementation found in " + MethodNames(implemented) + ".";
+                if(emptyRoots.Count > 0) result.summary += " Add behavior if needed in " + MethodNames(emptyRoots) + ".";
+                if(unclear.Count > 0) result.summary += " Review " + MethodNames(unclear) + " manually.";
             }
-            else if(empty.Count > 0)
+            else if(unclear.Count > 0)
+            {
+                result.summary = conditional
+                    ? "Conditional compilation obscures the active source. Review " + MethodNames(unclear) + " in the active configuration."
+                    : "Implementation is unclear in " + MethodNames(unclear) + ". Review its effects or trace delegated work.";
+                if(emptyRoots.Count > 0) result.summary += " Add behavior if needed in " + MethodNames(emptyRoots) + ".";
+            }
+            else if(emptyRoots.Count > 0)
             {
                 result.state = "stub"; result.stub = true;
-                result.summary = "Stub implementation: " + string.Join(", ", empty.Take(6).ToArray()) + " contains no executable code. Empty lifecycle methods compile but do not implement behavior.";
+                string reason = (stubKinds & BodyEvidence.Logging) != 0 ? " (only logging or placeholders)" :
+                    (stubKinds & BodyEvidence.Placeholder) != 0 ? " (empty or placeholder code)" : "";
+                result.summary = "Stub implementation in " + MethodNames(emptyRoots) + reason + ". Add the intended behavior.";
+                if(hasLifecycle && stubKinds == BodyEvidence.Empty)
+                    result.summary += " Empty lifecycle methods compile but do not implement behavior.";
             }
-            else
-            {
-                result.state = "not-verified";
-                result.summary = methodCount > 0 ? "No executable method bodies were found; behavior is not verified." : "No methods were found; a data-only component may be intentional, but behavior is not verified.";
-            }
+            else result.summary = "No methods found. If behavior is required, add a method that implements it.";
             return result;
         }
 
-        private static bool IsStubBody(string body)
+        private static string MethodNames(List<string> names)
         {
-            string norm = Regex.Replace(body ?? "", @"\s+", "");
-            if(norm.Length == 0 || norm.All(c => c == ';')) return true;
-            if(norm == "return;" || norm == "return") return true;
-            if(Regex.IsMatch(norm, @"^thrownewNotImplementedException(?:\(\))?;?$")) return true;
+            return string.Join(", ", names.Take(2).Select(n => Sanitize(n, 24))) + (names.Count > 2 ? " and others" : "");
+        }
+
+        // Preserve token positions and mark literal gaps without inspecting literal text as code.
+        private static string MaskSource(string source, List<SourceToken> tokens, out bool conditional)
+        {
+            conditional = false;
+            var text = new string(' ', source.Length).ToCharArray();
+            int offset = 0;
+            foreach(var token in tokens)
+            {
+                // The shared lexer records punctuation at the end of the token.
+                int start = token.Kind == SourceTokenKind.Punctuation ? token.Offset - token.Text.Length : token.Offset;
+                MaskGap(source, text, offset, start, ref conditional);
+                token.Text.CopyTo(0, text, start, token.Text.Length);
+                offset = start + token.Text.Length;
+            }
+            MaskGap(source, text, offset, source.Length, ref conditional);
+            return new string(text);
+        }
+
+        private static void MaskGap(string source, char[] text, int start, int end, ref bool conditional)
+        {
+            for(int i = start; i < end; i++)
+            {
+                if(char.IsWhiteSpace(source[i]) || (source[i] == '@' && i + 1 == end)) continue;
+                if(source[i] == '/' && i + 1 < end && source[i + 1] == '*')
+                {
+                    i = source.IndexOf("*/", i + 2, StringComparison.Ordinal) + 1;
+                    continue;
+                }
+                if(source[i] == '#' || (source[i] == '/' && i + 1 < end && source[i + 1] == '/'))
+                {
+                    int lineEnd = source.IndexOf('\n', i, end - i);
+                    if(lineEnd < 0) lineEnd = end;
+                    if(source[i] == '#')
+                    {
+                        string directive = source.Substring(i + 1, lineEnd - i - 1).TrimStart();
+                        conditional |= Regex.IsMatch(directive, @"^(?:if|elif|else|endif)\b");
+                    }
+                    i = lineEnd;
+                    continue;
+                }
+                text[i] = '~';
+                // Any remaining text in this gap belongs to literals or trivia.
+                break;
+            }
+        }
+
+        private static void InspectBody(string body, string arguments, bool expression, bool returnsValue, SourceMethod method)
+        {
+            var locals = new HashSet<string>(StringComparer.Ordinal);
+            foreach(string parameter in arguments.Split(','))
+            {
+                var name = Regex.Match(parameter.Split('=')[0].TrimEnd(), Identifier + "$");
+                if(name.Success) locals.Add(name.Value);
+            }
+            foreach(Match declaration in LocalDeclaration.Matches(body))
+                locals.Add(declaration.Groups["name"].Value);
+            foreach(Match declaration in ScopedDeclaration.Matches(body))
+                locals.Add(declaration.Groups["name"].Value);
+            foreach(Match localFunction in MethodDeclaration.Matches(body))
+                locals.Add(localFunction.Groups["name"].Value);
+
+            if(expression)
+            {
+                method.Evidence = InspectExpression(body.Trim(), returnsValue, locals, method);
+                return;
+            }
+            int cursor = 0;
+            ScanStatements(body, ref cursor, body.Length, 0, true, locals, method);
+        }
+
+        private static bool ScanStatements(string body, ref int cursor, int end, int depth, bool active,
+            HashSet<string> locals, SourceMethod method)
+        {
+            while(cursor < end)
+            {
+                if(ScanStatement(body, ref cursor, end, depth, active, locals, method)) return true;
+            }
             return false;
         }
 
-        private static string StripCommentsAndStrings(string source, out bool unterminated)
+        // Look inside simple control-flow blocks, but never mine arbitrary nested
+        // expressions, lambdas, or local declarations for apparent effects.
+        private static bool ScanStatement(string body, ref int cursor, int end, int depth, bool active,
+            HashSet<string> locals, SourceMethod method)
         {
-            unterminated = false;
-            var chars = source.ToCharArray();
-            int n = chars.Length, i = 0;
-            bool inLine = false, inBlock = false, inString = false, inVerbatim = false, inChar = false;
-            while(i < n)
+            while(cursor < end && char.IsWhiteSpace(body[cursor])) cursor++;
+            if(cursor == end) return false;
+            if(depth >= 32)
             {
-                char c = chars[i];
-                if(inLine)
-                {
-                    if(c == '\n') inLine = false;
-                    else chars[i] = ' ';
-                    i++; continue;
-                }
-                if(inBlock)
-                {
-                    if(c == '*' && i + 1 < n && chars[i + 1] == '/') { chars[i] = ' '; chars[i + 1] = ' '; inBlock = false; i += 2; continue; }
-                    if(c != '\n' && c != '\r') chars[i] = ' ';
-                    i++; continue;
-                }
-                if(inString || inVerbatim)
-                {
-                    if(inVerbatim && c == '"' && i + 1 < n && chars[i + 1] == '"') { chars[i] = ' '; chars[i + 1] = ' '; i += 2; continue; }
-                    if(!inVerbatim && c == '\\' && i + 1 < n)
-                    {
-                        if(chars[i] != '\n') chars[i] = ' ';
-                        if(i + 1 < n && chars[i + 1] != '\n' && chars[i + 1] != '\r') chars[i + 1] = ' ';
-                        i += 2; continue;
-                    }
-                    bool close = c == '"';
-                    if(c != '\n' && c != '\r') chars[i] = ' ';
-                    i++;
-                    if(close) { inString = false; inVerbatim = false; }
-                    continue;
-                }
-                if(inChar)
-                {
-                    if(c == '\\' && i + 1 < n) { chars[i] = ' '; if(chars[i + 1] != '\n') chars[i + 1] = ' '; i += 2; continue; }
-                    bool close = c == '\'';
-                    if(c != '\n' && c != '\r') chars[i] = ' ';
-                    i++;
-                    if(close) inChar = false;
-                    continue;
-                }
-                if(c == '/' && i + 1 < n && chars[i + 1] == '/') { inLine = true; chars[i] = ' '; chars[i + 1] = ' '; i += 2; continue; }
-                if(c == '/' && i + 1 < n && chars[i + 1] == '*') { inBlock = true; chars[i] = ' '; chars[i + 1] = ' '; i += 2; continue; }
-                if(c == '@' && i + 1 < n && chars[i + 1] == '"') { inVerbatim = true; chars[i] = ' '; chars[i + 1] = ' '; i += 2; continue; }
-                if(c == '$' && i + 1 < n && chars[i + 1] == '"') { inString = true; chars[i] = ' '; chars[i + 1] = ' '; i += 2; continue; }
-                if(c == '"') { inString = true; chars[i] = ' '; i++; continue; }
-                if(c == '\'') { inChar = true; chars[i] = ' '; i++; continue; }
-                i++;
+                if(active) method.Evidence |= BodyEvidence.Ambiguous;
+                cursor = end;
+                return false;
             }
-            if(inBlock || inString || inVerbatim || inChar) unterminated = true;
-            return new string(chars);
+            if(body[cursor] == '{')
+            {
+                int close = FindMatchingBrace(body, cursor++);
+                if(close < cursor || close >= end)
+                {
+                    if(active) method.Evidence |= BodyEvidence.Ambiguous;
+                    cursor = end;
+                    return false;
+                }
+                bool stops = ScanStatements(body, ref cursor, close, depth + 1, active, locals, method);
+                cursor = close + 1;
+                return stops;
+            }
+            var control = ControlledStatement.Match(body, cursor);
+            if(control.Success)
+            {
+                int open = control.Index + control.Length - 1;
+                int close = FindClosing(body, open, '(', ')');
+                if(close < open || close >= end)
+                {
+                    if(active) method.Evidence |= BodyEvidence.Ambiguous;
+                    cursor = end;
+                    return false;
+                }
+                string condition = body.Substring(open + 1, close - open - 1).Trim();
+                var literal = Regex.Match(condition, @"^(?:\(\s*)*(?<value>true|false)(?:\s*\))*$");
+                if(literal.Success) condition = literal.Groups["value"].Value;
+                cursor = close + 1;
+                bool stops = ScanStatement(body, ref cursor, end, depth + 1, active && condition != "false", locals, method);
+                if(control.Groups["kind"].Value != "if") return false;
+                while(cursor < end && char.IsWhiteSpace(body[cursor])) cursor++;
+                var otherwise = ElseStatement.Match(body, cursor);
+                bool elseStops = false;
+                if(otherwise.Success && otherwise.Index < end)
+                {
+                    cursor += otherwise.Length;
+                    elseStops = ScanStatement(body, ref cursor, end, depth + 1, active && condition != "true", locals, method);
+                }
+                return condition == "true" ? stops : condition == "false" ? elseStops : stops && elseStops;
+            }
+
+            int statementEnd = Math.Min(end, FindExpressionEnd(body, cursor));
+            string statement = body.Substring(cursor, statementEnd - cursor).Trim();
+            cursor = Math.Min(end, statementEnd + 1);
+            if(!active || statement.Length == 0) return false;
+            var exit = ExitStatement.Match(statement);
+            method.Evidence |= InspectExpression(statement, false, locals, method);
+            return exit.Success;
+        }
+
+        private static BodyEvidence InspectExpression(string text, bool returnsValue, HashSet<string> locals, SourceMethod method)
+        {
+            var exit = ExitStatement.Match(text);
+            if(PlaceholderThrow.IsMatch(text) || (exit.Success && exit.Groups["kind"].Value != "throw" &&
+                PlaceholderValue.IsMatch(text.Substring(exit.Length).Trim()))) return BodyEvidence.Placeholder;
+            if(text.Length == 0) return BodyEvidence.Empty;
+            if(exit.Success && exit.Groups["kind"].Value == "return")
+            {
+                returnsValue = true;
+                text = text.Substring(exit.Length).Trim();
+            }
+            if(returnsValue)
+            {
+                if(PlaceholderValue.IsMatch(text)) return BodyEvidence.Placeholder;
+                // Calculations with an input are stronger than constants, passthroughs, or unbound calls.
+                return Regex.IsMatch(text, @"^(?:[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*|~)(?:\s*[-+*/%]\s*(?:[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*|~))+$") &&
+                    Regex.IsMatch(text, Identifier) ? BodyEvidence.Work : BodyEvidence.Ambiguous;
+            }
+            if(LocalDeclaration.IsMatch(text)) return BodyEvidence.Local;
+            if(text.Contains("=>")) return BodyEvidence.Ambiguous;
+            var write = StateWrite.Match(text);
+            if(write.Success)
+            {
+                string root = write.Groups["root"].Value;
+                if(root == "_" || locals.Contains(root)) return BodyEvidence.Local;
+                string op = write.Groups["op"].Value;
+                if(op == "=" && Regex.Replace(text.Substring(0, write.Groups["op"].Index), @"\s+", "") ==
+                    Regex.Replace(text.Substring(write.Length), @"\s+", "")) return BodyEvidence.Local;
+                return BodyEvidence.Work;
+            }
+            var call = Invocation.Match(text);
+            if(!call.Success || FindClosing(text, call.Length - 1, '(', ')') != text.Length - 1)
+                return BodyEvidence.Ambiguous;
+            string target = Regex.Replace(call.Groups["target"].Value, @"\s+", "");
+            if(DiagnosticCall.IsMatch(target)) return BodyEvidence.Logging;
+            int dot = target.LastIndexOf('.');
+            string name = target.Substring(dot + 1);
+            bool sameClass = dot < 0 || target.StartsWith("this.", StringComparison.Ordinal) && dot == 4;
+            bool noArguments = string.IsNullOrWhiteSpace(text.Substring(call.Length, text.Length - call.Length - 1));
+            if(sameClass && !locals.Contains(name) && noArguments)
+            {
+                method.Calls.Add(name);
+                return BodyEvidence.Empty;
+            }
+            return !sameClass && !noArguments && MutationCalls.Contains(name) ? BodyEvidence.Work : BodyEvidence.Ambiguous;
+        }
+
+        private static BodyEvidence FollowCalls(SourceMethod method, Dictionary<string, SourceMethod> methods,
+            HashSet<string> visited, HashSet<string> active)
+        {
+            if(method.Overloaded || active.Contains(method.Name)) return BodyEvidence.Ambiguous;
+            if(!visited.Add(method.Name)) return BodyEvidence.Empty;
+            active.Add(method.Name);
+            var evidence = method.Evidence;
+            foreach(string call in method.Calls)
+            {
+                evidence |= methods.TryGetValue(call, out var helper) && helper.Delegatable && !helper.Lifecycle
+                    ? FollowCalls(helper, methods, visited, active) : BodyEvidence.Ambiguous;
+            }
+            active.Remove(method.Name);
+            return evidence;
         }
 
         private static int FindMatchingBrace(string text, int open)
+            => FindClosing(text, open, '{', '}');
+
+        private static int FindClosing(string text, int open, char opening, char closing)
         {
             int depth = 0;
             for(int i = open; i < text.Length; i++)
             {
-                if(text[i] == '{') depth++;
-                else if(text[i] == '}' && --depth == 0) return i;
+                if(text[i] == opening) depth++;
+                else if(text[i] == closing && --depth == 0) return i;
             }
             return -1;
         }
@@ -682,11 +894,9 @@ namespace TutorStudy
             summary.Add(evidence.setupVerified ? "Setup checks verified." : evidence.setupEvidence == "partial" ? "Setup checks partly verified." : "Setup checks need work.");
             if(evidence.implementationRequired)
             {
-                if(evidence.implementationEvidence == "verified") summary.Add("Implementation code has executable method bodies.");
-                else if(evidence.implementationEvidence == "stub") summary.Add("Implementation is still a stub: empty lifecycle methods compile but do nothing.");
-                else summary.Add("Implementation behavior is not verified.");
-                var stubDetail = scripts.FirstOrDefault(s => s.stub) ?? scripts.FirstOrDefault(s => !s.verified);
-                if(stubDetail != null && !string.IsNullOrEmpty(stubDetail.summary)) summary.Add(stubDetail.summary);
+                var detail = scripts.Where(s => !hasScriptStep || IsScriptStepPath(pack, s.path))
+                    .FirstOrDefault(s => s.state == evidence.implementationEvidence);
+                summary.Add(detail?.summary ?? "Implementation could not be inspected. Check the required script path and class.");
             }
             else summary.Add("No script implementation check is required for this lesson.");
             if(evidence.runtimeRequired)
