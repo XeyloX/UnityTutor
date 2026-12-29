@@ -358,10 +358,10 @@
     },
     {
       "version": "1.42.0",
-      "commit": "201fcc26c94c0488064162b467cf3ad2ad70b806",
+      "commit": "20aefac9212e8122ae9b7751d24364906f0bcb2e",
       "archive": "TutorTools/Releases/com.tutorstudy.editor-1.42.0.tgz",
-      "bytes": 598031,
-      "sha256": "20809e9ab05777a6048cc4a70d6ae5589daea63db9888330eba3cbb3273d4441",
+      "bytes": 598058,
+      "sha256": "0fde2f9c6c53491ba72cbadca4fc091d2e0f7193dcca91117600382262160286",
       "milestone": "Practice modes, task panel and evidence guidance"
     }
   ]

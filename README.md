@@ -20,7 +20,7 @@ Standalone development project for com.tutorstudy.editor. Open this folder with 
 
 Download TutorTools/Releases/com.tutorstudy.editor-1.42.0.tgz and use Package Manager > Install package from tarball in a clean project. Keep the archive in a stable location outside Assets. Avoid combining the package with an embedded copy of TutorStudy.
 
-SHA-256 20809e9ab05777a6048cc4a70d6ae5589daea63db9888330eba3cbb3273d4441
+SHA-256 0fde2f9c6c53491ba72cbadca4fc091d2e0f7193dcca91117600382262160286
 
 ## Develop and verify
 
