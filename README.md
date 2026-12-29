@@ -16,11 +16,11 @@ Unity Tutor lets learners follow a lesson inside the Unity Editor while an AI as
 
 Standalone development project for com.tutorstudy.editor. Open this folder with Unity 6000.3.28f1. The development test project includes Cinemachine and the Unity Test Framework. Consumers only need the package.
 
-## Install v1.41.0
+## Install v1.42.0
 
-Download TutorTools/Releases/com.tutorstudy.editor-1.41.0.tgz and use Package Manager > Install package from tarball in a clean project. Keep the archive in a stable location outside Assets. Avoid combining the package with an embedded copy of TutorStudy.
+Download TutorTools/Releases/com.tutorstudy.editor-1.42.0.tgz and use Package Manager > Install package from tarball in a clean project. Keep the archive in a stable location outside Assets. Avoid combining the package with an embedded copy of TutorStudy.
 
-SHA-256 bfcd7fffd7fb5903f4b874cd5542ab7ddee102de3acd01d577ac06da3db6ad4c
+SHA-256 20809e9ab05777a6048cc4a70d6ae5589daea63db9888330eba3cbb3273d4441
 
 ## Develop and verify
 
@@ -33,4 +33,4 @@ SHA-256 bfcd7fffd7fb5903f4b874cd5542ab7ddee102de3acd01d577ac06da3db6ad4c
 
 Extracted from XeyloX/PortalKeepers at 55b0cddd03acb3a4e6b30b20d3c33cc9ba14cf8b. Earlier history and older archives remain upstream. The release manifest, historical audits and legacy integration scripts may refer to that repository, its fixtures and prior releases. They are not standalone acceptance results. Game scenes, the adapter and curriculum remain with the game.
 
-Run node TutorTools/verify-141.mjs to reproduce the pinned archive and run five offline suites. Run Unity EditMode tests with graphics enabled. The test project includes a minimal scene, prefab, input asset, practice deck and lesson fixtures. These do not ship in the archive. Ten checklist tests and two legacy movement/queue tests require the original consumer host and are skipped here. Test them in the original host before changing that integration.
+Run node TutorTools/verify-142.mjs to reproduce the pinned archive and run five offline suites. Run Unity EditMode tests with graphics enabled. The test project includes a minimal scene, prefab, input asset, practice deck and lesson fixtures. These do not ship in the archive. Ten checklist tests and two legacy movement/queue tests require the original consumer host and are skipped here. Test them in the original host before changing that integration.
