@@ -232,7 +232,7 @@ namespace TutorStudy
                 GUI.Label(rect, content, style);
         }
 
-        // Subtle, theme-aware frame around the actual task. It is purely
+        // Prominent, theme-aware frame around the actual task. It is purely
         // visual: no control, focus stop, or extra label is added.
         public static void TaskPanelBegin(TutorAccessibilitySession session)
         {
@@ -264,7 +264,15 @@ namespace TutorStudy
             Rect rect = GUILayoutUtility.GetLastRect();
             layoutInset = Mathf.Max(0f, layoutInset - AccessibilityLayout.TaskPanelPadding * 2f);
             if(Event.current != null && Event.current.type == EventType.Repaint)
-                DrawBorder(rect, ToColor(palette.TaskPanelBorder), 1f);
+            {
+                DrawBorder(rect, ToColor(palette.TaskPanelBorder), AccessibilityLayout.TaskPanelBorderWidth(palette.HighContrast));
+                float accent = Mathf.Min(AccessibilityLayout.TaskPanelAccentWidth(palette.HighContrast), rect.width);
+                if(accent > 0f && rect.height > 0f)
+                {
+                    float accentX = TutorLearningPanel.RightToLeft ? rect.x + rect.width - accent : rect.x;
+                    EditorGUI.DrawRect(new Rect(accentX, rect.y, accent, rect.height), ToColor(palette.Accent));
+                }
+            }
             RecordLayout("panel", "lesson.task", "", "Task panel", rect, true, 0, false, false, false, true);
         }
 

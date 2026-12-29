@@ -979,6 +979,57 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 });
             }finally{TutorAccessibilityUI.EndScrollView();}
         }
+        private static void DrawWalkthrough(TutorAccessibilitySession session,LessonStepGuide guide,float leadSpace)
+        {
+            if(guide.howTo!=null && guide.howTo.Length>0)
+            {
+                if(leadSpace>0f) GUILayout.Space(leadSpace);
+                foreach(var line in guide.howTo) TutorAccessibilityUI.Label(session,line);
+            }
+            if(!string.IsNullOrEmpty(guide.why)) TutorAccessibilityUI.Label(session,guide.why,mini:true,muted:true);
+        }
+        private static void DrawKeywordCues(TutorAccessibilitySession session,LessonStepGuide guide,Step step)
+        {
+            var cues=LessonTaskPresentation.KeywordCues(guide.title,guide.howTo,step.target,step.component,step.property,step.value,step.alternatives);
+            if(cues.Length==0) return;
+            TutorAccessibilityUI.Label(session,"Cues: "+string.Join(", ",cues),muted:true);
+        }
+        private static void DrawWalkthroughDisclosure(TutorAccessibilitySession session,LessonStepGuide guide,bool enabled)
+        {
+            bool available=(guide.howTo!=null && guide.howTo.Length>0) || !string.IsNullOrEmpty(guide.why);
+            if(!available) return;
+            GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
+            bool expanded=details.WalkthroughExpanded;
+            if(TutorAccessibilityUI.Button(session,"lessons.walkthrough-toggle",LessonTaskPresentation.WalkthroughDisclosureLabel(expanded),enabled:enabled,toolbar:true,fullWidth:true))
+                details.ToggleWalkthrough();
+            if(details.WalkthroughExpanded)
+            {
+                GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
+                DrawWalkthrough(session,guide,0f);
+            }
+        }
+        private static void DrawTechnicalEvidence(TutorAccessibilitySession session,Pack pack,int index,Step step,TutorTeaching.Assessment assess,bool completed)
+        {
+            var check=EvaluateWithPrerequisites(pack,index);
+            TutorAccessibilityUI.Label(session,"Expected: "+TutorLearningPanel.ExpectedText(step),muted:true);
+            TutorAccessibilityUI.Label(session,"Actual: "+TutorLearningPanel.ActualText(step,check),muted:true);
+            if(completed) GUILayout.Space(AccessibilityLayout.EvidenceLineGap);
+            try{
+                if(assess==null) assess=TutorTeaching.Assess(pack.id,index);
+                TutorAccessibilityUI.Label(session,"Setup evidence: "+TutorLearningPanel.EvidenceLabel(assess.setupEvidence),muted:true);
+                TutorAccessibilityUI.Label(session,"Implementation evidence: "+TutorLearningPanel.EvidenceLabel(assess.implementationEvidence),muted:true);
+                TutorAccessibilityUI.Label(session,"Runtime evidence: "+TutorLearningPanel.EvidenceLabel(assess.runtimeEvidence),muted:true);
+                TutorAccessibilityUI.Label(session,"Understanding evidence: "+TutorLearningPanel.EvidenceLabel(assess.knowledge),muted:true);
+                if(completed)
+                {
+                    GUILayout.Space(AccessibilityLayout.EvidenceLineGap);
+                    string missing=assess.missingEvidence!=null && assess.missingEvidence.Length>0
+                        ?string.Join(", ",assess.missingEvidence):"none";
+                    TutorAccessibilityUI.Label(session,"Missing evidence: "+missing+".",muted:true);
+                    TutorAccessibilityUI.Label(session,"Review attestation: "+TutorLearningPanel.EvidenceLabel("review-confirmed")+".",muted:true);
+                }
+            }catch(Exception){ }
+        }
         public static void Draw()
         {
             var session=TutorAccessibilityUI.Active;
@@ -1027,7 +1078,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             bool complete=progress.index>=pack.steps.Length;
             Step step=complete?null:pack.steps[progress.index];
             Check result=step!=null?EvaluateWithPrerequisites(pack,progress.index):null;
-            if(!complete && !prerequisiteBlocked) details.Sync(pack.id,progress.index);
+            if(!prerequisiteBlocked) details.Sync(pack.id,progress.index);
             var controls=BuildLessonControlState(pack,progress,step,result,busy,prerequisiteBlocked,complete);
             bool environmentReady=!busy && !EditorApplication.isCompiling && !EditorApplication.isUpdating && !EditorApplication.isPlayingOrWillChangePlaymode;
             if(!complete && !prerequisiteBlocked && step!=null)
@@ -1092,56 +1143,82 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                     TutorTeaching.Assessment doneAssess=null;
                     try{doneAssess=TutorTeaching.Assess(pack.id,pack.steps.Length-1);}catch(Exception){}
                     bool evidencePending=doneAssess!=null && doneAssess.evidencePending;
-                    TutorAccessibilityUI.Label(session,evidencePending?"Steps finished - evidence pending":"Lesson complete",bold:true);
-                    if(evidencePending){
-                        TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Warning,
-                            "The setup steps are finished, but required evidence is still missing: "+string.Join(", ",doneAssess.missingEvidence??new string[0])+". Review confirmation is not gameplay proof; ask your tutor to guide the missing implementation or Play Mode runtime check."));
-                        TutorAccessibilityUI.Label(session,TutorLearningPanel.EvidenceLabel(doneAssess.implementationEvidence)+" implementation; "+
-                            TutorLearningPanel.EvidenceLabel(doneAssess.runtimeEvidence)+" runtime; "+TutorLearningPanel.EvidenceLabel("review-confirmed")+".",mini:true,muted:true);
-                    }else{
-                        TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Success,pack.steps.Any(s=>s.kind=="reviewCheckpoint")
-                            ?"You finished all steps. Review confirmations are saved as your own learner attestations, not gameplay or mastery proof."
-                            :"You finished all steps."));
+                    TutorAccessibilityUI.TaskPanelBegin(session);
+                    try{
+                        TutorAccessibilityUI.TaskHeading(session,evidencePending?"Steps finished - evidence pending":"Lesson complete");
+                        if(evidencePending){
+                            GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
+                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Warning,
+                                LessonTaskPresentation.PendingEvidenceNextAction(doneAssess.missingEvidence,doneAssess.implementationEvidence,doneAssess.runtimeEvidence)));
+                            string missing=doneAssess.missingEvidence!=null && doneAssess.missingEvidence.Length>0
+                                ?"Missing: "+string.Join(", ",doneAssess.missingEvidence)+". Review confirmation is not gameplay proof."
+                                :"Review confirmation is not gameplay proof.";
+                            GUILayout.Space(AccessibilityLayout.EvidenceLineGap);
+                            TutorAccessibilityUI.Label(session,missing,mini:true,muted:true);
+                        }else{
+                            GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
+                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Success,pack.steps.Any(s=>s.kind=="reviewCheckpoint")
+                                ?"You finished all steps. Review confirmations are saved as your own learner attestations, not gameplay or mastery proof."
+                                :"You finished all steps."));
+                        }
+                        GUILayout.Space(AccessibilityLayout.TaskPanelActionGap);
+                        var done=new List<TutorAccessibilityButton>{
+                            new TutorAccessibilityButton{Id="lessons.practice-again",Label="Practice again",Toolbar=true,Enabled=environmentReady && !closeConfirmation.Pending,OnClick=()=>{TryPracticeAgain(controls);}}
+                        };
+                        if(TemporaryActive)
+                            done.Add(new TutorAccessibilityButton{Id="lessons.close-menu",Label="Close lesson…",Toolbar=true,Enabled=environmentReady && !closeConfirmation.Pending,OnClick=()=>{RequestCloseTemporary();}});
+                        TutorAccessibilityUI.ButtonRow(session,done);
+                    }finally{TutorAccessibilityUI.TaskPanelEnd(session);}
+                    GUILayout.Space(AccessibilityLayout.SecondarySectionGap);
+                    TutorAccessibilityUI.Divider(session);
+                    TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
+                        new TutorAccessibilityButton{Id="lessons.details-toggle",Label=LessonTaskPresentation.EvidenceDisclosureLabel(details.Expanded),Toolbar=true,Enabled=environmentReady,OnClick=()=>{details.Toggle();}}
+                    });
+                    if(details.Expanded){
+                        GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
+                        int lastIndex=pack.steps.Length-1;
+                        DrawTechnicalEvidence(session,pack,lastIndex,pack.steps[lastIndex],doneAssess,true);
                     }
-                    GUILayout.Space(6);
-                    var done=new List<TutorAccessibilityButton>{
-                        new TutorAccessibilityButton{Id="lessons.practice-again",Label="Practice again",Toolbar=true,Enabled=environmentReady && !closeConfirmation.Pending,OnClick=()=>{TryPracticeAgain(controls);}}
-                    };
-                    if(TemporaryActive)
-                        done.Add(new TutorAccessibilityButton{Id="lessons.close-menu",Label="Close lesson…",Toolbar=true,Enabled=environmentReady && !closeConfirmation.Pending,OnClick=()=>{RequestCloseTemporary();}});
-                    TutorAccessibilityUI.ButtonRow(session,done);
                     DrawCloseConfirmation(session,environmentReady);
                     return;
                 }
 
                 TryAutoHighlight(pack,progress.index);
+                bool independent=!prerequisiteBlocked && complete==false && step!=null && TutorPractice.Independent;
                 try{
                     TutorAccessibilityUI.TaskPanelBegin(session);
                     if(step.kind=="reviewCheckpoint"){
-                        TutorAccessibilityUI.TaskHeading(session,TutorLearningPanel.ReviewInstruction(pack,step));
-                        TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Neutral,TutorLearningPanel.Feedback(step,result)));
                         var reviewGuide=TutorLessonGuide.For(pack,progress.index,step);
-                        if(reviewGuide.howTo.Length>0)
-                        {
-                            GUILayout.Space(3);
-                            foreach(var line in reviewGuide.howTo) TutorAccessibilityUI.Label(session,line);
+                        TutorAccessibilityUI.TaskHeading(session,TutorLearningPanel.ReviewInstruction(pack,step));
+                        if(independent){
+                            DrawKeywordCues(session,reviewGuide,step);
+                            GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
+                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Neutral,TutorLearningPanel.Feedback(step,result)));
+                            DrawWalkthroughDisclosure(session,reviewGuide,environmentReady);
+                        }else{
+                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Neutral,TutorLearningPanel.Feedback(step,result)));
+                            DrawWalkthrough(session,reviewGuide,3f);
                         }
-                        if(!string.IsNullOrEmpty(reviewGuide.why)) TutorAccessibilityUI.Label(session,reviewGuide.why,mini:true,muted:true);
                     }
                     else{
                         var guide=TutorLessonGuide.For(pack,progress.index,step);
                         TutorAccessibilityUI.TaskHeading(session,guide.title);
-                        if(guide.howTo.Length>0)
-                        {
+                        if(independent){
+                            DrawKeywordCues(session,guide,step);
+                            GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
+                            var flow=TutorLessonFlow.Current();
+                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,result.passed?"DONE":TutorLearningPanel.Feedback(step,result)));
+                            if(result.passed && (flow.state=="paused" || flow.state=="blocked") && !string.IsNullOrEmpty(flow.message))
+                                TutorAccessibilityUI.Label(session,flow.message,mini:true,muted:true);
+                            DrawWalkthroughDisclosure(session,guide,environmentReady);
+                        }else{
+                            DrawWalkthrough(session,guide,2f);
                             GUILayout.Space(2);
-                            foreach(var line in guide.howTo) TutorAccessibilityUI.Label(session,line);
+                            var flow=TutorLessonFlow.Current();
+                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,result.passed?"DONE":TutorLearningPanel.Feedback(step,result)));
+                            if(result.passed && (flow.state=="paused" || flow.state=="blocked") && !string.IsNullOrEmpty(flow.message))
+                                TutorAccessibilityUI.Label(session,flow.message,mini:true,muted:true);
                         }
-                        if(!string.IsNullOrEmpty(guide.why)) TutorAccessibilityUI.Label(session,guide.why,mini:true,muted:true);
-                        GUILayout.Space(2);
-                        var flow=TutorLessonFlow.Current();
-                        TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Warning,result.passed?"DONE":TutorLearningPanel.Feedback(step,result)));
-                        if(result.passed && (flow.state=="paused" || flow.state=="blocked") && !string.IsNullOrEmpty(flow.message))
-                            TutorAccessibilityUI.Label(session,flow.message,mini:true,muted:true);
                     }
                     if(progress.index==pack.steps.Length-1){
                         TutorAccessibilityUI.Label(session,step.kind=="reviewCheckpoint"
@@ -1166,26 +1243,17 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                         }
                     }
                 }finally{TutorAccessibilityUI.TaskPanelEnd(session);}
-                GUILayout.Space(10);
+                GUILayout.Space(AccessibilityLayout.SecondarySectionGap);
                 TutorAccessibilityUI.Divider(session);
                 var secondary=new List<TutorAccessibilityButton>{
-                    new TutorAccessibilityButton{Id="lessons.details-toggle",Label=details.Expanded?"Hide lesson details":"Lesson details",Toolbar=true,Enabled=environmentReady,OnClick=()=>{details.Toggle();}}
+                    new TutorAccessibilityButton{Id="lessons.details-toggle",Label=LessonTaskPresentation.EvidenceDisclosureLabel(details.Expanded),Toolbar=true,Enabled=environmentReady,OnClick=()=>{details.Toggle();}}
                 };
                 if(TemporaryActive)
                     secondary.Add(new TutorAccessibilityButton{Id="lessons.close-menu",Label="Close lesson…",Toolbar=true,Enabled=environmentReady && !confirmation.Pending && !closeConfirmation.Pending,OnClick=()=>{RequestCloseTemporary();}});
                 TutorAccessibilityUI.ButtonRow(session,secondary);
                 if(details.Expanded){
-                    GUILayout.Space(4);
-                    var check=EvaluateWithPrerequisites(pack,progress.index);
-                    TutorAccessibilityUI.Label(session,"Expected: "+TutorLearningPanel.ExpectedText(step),muted:true);
-                    TutorAccessibilityUI.Label(session,"Actual: "+TutorLearningPanel.ActualText(step,check),muted:true);
-                    try{
-                        var assess=TutorTeaching.Assess(pack.id,progress.index);
-                        TutorAccessibilityUI.Label(session,"Setup evidence: "+TutorLearningPanel.EvidenceLabel(assess.setupEvidence),muted:true);
-                        TutorAccessibilityUI.Label(session,"Implementation evidence: "+TutorLearningPanel.EvidenceLabel(assess.implementationEvidence),muted:true);
-                        TutorAccessibilityUI.Label(session,"Runtime evidence: "+TutorLearningPanel.EvidenceLabel(assess.runtimeEvidence),muted:true);
-                        TutorAccessibilityUI.Label(session,"Understanding evidence: "+TutorLearningPanel.EvidenceLabel(assess.knowledge),muted:true);
-                    }catch(Exception){ }
+                    GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
+                    DrawTechnicalEvidence(session,pack,progress.index,step,null,false);
                 }
                 DrawCloseConfirmation(session,environmentReady);
             }finally{TutorAccessibilityUI.EndScrollView();}

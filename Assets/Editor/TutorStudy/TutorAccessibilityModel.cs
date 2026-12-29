@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace TutorStudy
 {
@@ -435,6 +436,7 @@ namespace TutorStudy
     public sealed class LessonDetailsState
     {
         public bool Expanded { get; private set; }
+        public bool WalkthroughExpanded { get; private set; }
         public string StepKey { get; private set; }
 
         public bool Sync(string packId, int index)
@@ -445,6 +447,7 @@ namespace TutorStudy
             {
                 StepKey = next;
                 Expanded = false;
+                WalkthroughExpanded = false;
             }
             return changed;
         }
@@ -455,10 +458,17 @@ namespace TutorStudy
             return Expanded;
         }
 
+        public bool ToggleWalkthrough()
+        {
+            WalkthroughExpanded = !WalkthroughExpanded;
+            return WalkthroughExpanded;
+        }
+
         public void Reset()
         {
             StepKey = null;
             Expanded = false;
+            WalkthroughExpanded = false;
         }
     }
 
@@ -657,7 +667,18 @@ namespace TutorStudy
         public const float DefaultGap = 8f;
         public const float TaskPanelPadding = 12f;
         public const float TaskPanelVerticalPadding = 10f;
+        public const float TaskPanelBorderNormal = 2f;
+        public const float TaskPanelBorderHighContrast = 3f;
+        public const float TaskPanelAccentNormal = 3f;
+        public const float TaskPanelAccentHighContrast = 4f;
+        public const float TaskPanelSectionGap = 4f;
+        public const float TaskPanelActionGap = 8f;
+        public const float SecondarySectionGap = 10f;
+        public const float EvidenceLineGap = 2f;
         public const double TaskHeadingScale = 1.2;
+
+        public static float TaskPanelBorderWidth(bool highContrast) => highContrast ? TaskPanelBorderHighContrast : TaskPanelBorderNormal;
+        public static float TaskPanelAccentWidth(bool highContrast) => highContrast ? TaskPanelAccentHighContrast : TaskPanelAccentNormal;
 
         public static int BodyFontSize(int scalePercent)
         {
@@ -795,6 +816,141 @@ namespace TutorStudy
                 Width = half * 2f + spacing
             });
             return rows;
+        }
+    }
+
+    // Pure presentation helpers for the bounded current-task panel. They keep
+    // the short pending-evidence action and compact keyword cues independent of
+    // IMGUI so they can be verified offline and reused across lesson states.
+    public static class LessonTaskPresentation
+    {
+        public const int MaxCues = 6;
+        private const int MaxCueLength = 56;
+        private static readonly Regex BacktickCue = new Regex("`([^`]+)`", RegexOptions.CultureInvariant);
+        private static readonly Regex PathCue = new Regex(@"(?:Assets|Packages)/[A-Za-z0-9_./+\-]+", RegexOptions.CultureInvariant);
+        private static readonly Regex CodeCue = new Regex(
+            @"\b[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+\b|\b[A-Za-z_][A-Za-z0-9_]*\(\)|\b[A-Za-z]+_[A-Za-z0-9_]+\b|\b[a-z]+[A-Z][A-Za-z0-9]*\b|\b[A-Z][a-z]+[A-Z][A-Za-z0-9]*\b",
+            RegexOptions.CultureInvariant);
+
+        public static string PendingEvidenceNextAction(IEnumerable<string> missingEvidence, string implementationEvidence, string runtimeEvidence)
+        {
+            bool implementationMissing = MissingContains(missingEvidence, "implementation") ||
+                EvidenceNeedsWork(implementationEvidence, "stub", "needs-work", "not-verified", "partial", "not-checked");
+            bool runtimeMissing = MissingContains(missingEvidence, "runtime") ||
+                EvidenceNeedsWork(runtimeEvidence, "needs-work", "not-verified", "not-checked");
+            if(implementationMissing && runtimeMissing)
+                return "Finish the implementation, then check it in Play Mode with your tutor.";
+            if(implementationMissing)
+                return "Finish the implementation, then ask your tutor to recheck it.";
+            if(runtimeMissing)
+                return "Enter Play Mode and ask your tutor to run the runtime check.";
+            return "Ask your tutor to check the remaining evidence.";
+        }
+
+        public static string[] KeywordCues(
+            string goal,
+            IEnumerable<string> walkthrough,
+            string target = null,
+            string component = null,
+            string property = null,
+            string value = null,
+            IEnumerable<string> alternatives = null)
+        {
+            var cues = new List<string>();
+            Action<string, bool> add = (raw, code) =>
+            {
+                if(cues.Count >= MaxCues) return;
+                string cue = CleanCue(raw);
+                if(string.IsNullOrEmpty(cue)) return;
+                if(code && cues.Any(existing => existing.EndsWith(cue, StringComparison.OrdinalIgnoreCase))) return;
+                if(cues.Any(existing => string.Equals(existing, cue, StringComparison.OrdinalIgnoreCase))) return;
+                cues.Add(cue);
+            };
+            Action<string> addMetadata = raw =>
+            {
+                if(string.IsNullOrWhiteSpace(raw) || raw.IndexOf('\n') >= 0 || raw.IndexOf('\r') >= 0) return;
+                add(raw, false);
+            };
+            addMetadata(target);
+            addMetadata(component);
+            addMetadata(property);
+            addMetadata(value);
+            if(alternatives != null)
+                foreach(string alternative in alternatives) addMetadata(alternative);
+
+            var texts = new List<string>();
+            if(!string.IsNullOrWhiteSpace(goal)) texts.Add(goal);
+            if(walkthrough != null)
+                foreach(string line in walkthrough)
+                    if(!string.IsNullOrWhiteSpace(line)) texts.Add(line);
+            foreach(string text in texts)
+            {
+                if(text.TrimStart().StartsWith("Why:", StringComparison.OrdinalIgnoreCase)) continue;
+                foreach(Match match in BacktickCue.Matches(text))
+                    add(match.Groups[1].Value, true);
+                foreach(Match match in PathCue.Matches(text))
+                    add(match.Value, true);
+                foreach(Match match in CodeCue.Matches(text))
+                    add(match.Value, true);
+            }
+            if(cues.Count == 0 && !string.IsNullOrWhiteSpace(goal))
+            {
+                foreach(string word in SplitWords(goal))
+                {
+                    if(word.Length < 4) continue;
+                    add(word, false);
+                    if(cues.Count >= 4) break;
+                }
+            }
+            return cues.ToArray();
+        }
+
+        public static string WalkthroughDisclosureLabel(bool expanded) => expanded ? "Hide walkthrough" : "Show walkthrough";
+        public static string EvidenceDisclosureLabel(bool expanded) => expanded ? "Hide technical evidence" : "Technical evidence";
+
+        private static bool MissingContains(IEnumerable<string> missing, string token)
+        {
+            if(missing == null) return false;
+            foreach(string item in missing)
+                if(!string.IsNullOrWhiteSpace(item) && string.Equals(item.Trim(), token, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        private static bool EvidenceNeedsWork(string value, params string[] states)
+        {
+            if(string.IsNullOrWhiteSpace(value)) return false;
+            string trimmed = value.Trim();
+            foreach(string state in states)
+                if(string.Equals(trimmed, state, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        private static string CleanCue(string value)
+        {
+            if(string.IsNullOrWhiteSpace(value)) return null;
+            string text = value.Replace('\r', ' ').Replace('\n', ' ').Trim();
+            text = text.Trim('`', '"', '\'', '.', ',', ';', ':', '!', '?');
+            if(text.Length == 0) return null;
+            if(text.Length > MaxCueLength) text = text.Substring(0, MaxCueLength - 3).TrimEnd() + "...";
+            return text;
+        }
+
+        private static IEnumerable<string> SplitWords(string text)
+        {
+            var word = new StringBuilder();
+            foreach(char c in text ?? "")
+            {
+                if(char.IsLetterOrDigit(c) || c == '_')
+                {
+                    word.Append(c);
+                }
+                else if(word.Length > 0)
+                {
+                    yield return word.ToString();
+                    word.Length = 0;
+                }
+            }
+            if(word.Length > 0) yield return word.ToString();
         }
     }
 
