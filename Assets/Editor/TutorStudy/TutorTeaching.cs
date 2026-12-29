@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
+
 using System.Text.RegularExpressions;
 using UnityEngine;
 
@@ -16,7 +16,7 @@ namespace TutorStudy
         public const int MaxIssues = 100, MaxSummary = 240, MaxSteps = 100;
         private static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
         private static readonly string IssueFile = Path.Combine(Root, "UserSettings", "TutorDeferredIssues-v1.json");
-        private static readonly Regex CueToken = new Regex(@"[A-Za-z][A-Za-z0-9_]{1,}", RegexOptions.Compiled);
+        private static readonly Regex CuePattern = new Regex(@"[A-Za-z][A-Za-z0-9_]{1,}", RegexOptions.Compiled);
         private static readonly string[] CueTopics = {
             "Play Mode", "movement", "gravity", "ground", "jump", "velocity", "input", "keyboard", "gamepad",
             "camera", "rotation", "position", "scale", "collision", "collider", "physics", "animation",
@@ -30,29 +30,11 @@ namespace TutorStudy
             "where", "with", "work", "works", "write", "your", "true", "false", "none", "default", "enabled", "disabled"
         };
 
-        // TutorPractice.Independent is supplied by the integrator. Reflection keeps
-        // this file compiling when that helper has not been added to the worktree yet.
-        public static bool IndependentPractice
-        {
-            get
-            {
-                try
-                {
-                    foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies())
-                    {
-                        Type type = null;
-                        try { type = assembly.GetType("TutorStudy.TutorPractice", false); }
-                        catch { }
-                        if(type == null) continue;
-                        var property = type.GetProperty("Independent", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-                        if(property == null || property.PropertyType != typeof(bool) || !property.CanRead) continue;
-                        return (bool)property.GetValue(null, null);
-                    }
-                }
-                catch { }
-                return false;
-            }
-        }
+#if UNITY_EDITOR
+        public static bool IndependentPractice => TutorPractice.Independent;
+#else
+        public static bool IndependentPractice => false;
+#endif
 
         public static bool IsCodeTask(Lessons.Step step) => step != null && step.kind == "scriptAsset";
         public static bool IsEditorTask(Lessons.Step step) => step != null && !string.IsNullOrWhiteSpace(step.kind) &&
@@ -157,6 +139,7 @@ namespace TutorStudy
         {
             if(string.IsNullOrWhiteSpace(raw)) return;
             string value = raw.Trim();
+            if(value.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return;
             if(value.StartsWith("Assets/", StringComparison.Ordinal) || value.StartsWith("Packages/", StringComparison.Ordinal))
             {
                 value = Path.GetFileNameWithoutExtension(value);
@@ -170,7 +153,7 @@ namespace TutorStudy
             int plus = value.LastIndexOf('+');
             if(plus >= 0 && plus < value.Length - 1) value = value.Substring(plus + 1);
             if(value.Length <= 32 && value.IndexOf(' ') < 0) AddCue(cues, value);
-            else foreach(Match token in CueToken.Matches(value)) AddCue(cues, token.Value);
+            else foreach(Match token in CuePattern.Matches(value)) AddCue(cues, token.Value);
         }
 
         public static string[] KeywordCues(Lessons.Step step)

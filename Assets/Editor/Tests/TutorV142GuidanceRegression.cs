@@ -169,7 +169,7 @@ namespace TutorStudy.Tests
                 var independentPlan = TutorAdaptiveTeaching.Create(codePack.id, 0, "teaching", 2, true);
                 Assert.IsTrue(independentPlan.independent);
                 Assert.AreEqual(2, independentPlan.assistanceLevel);
-                Assert.AreEqual(3, independentPlan.progressiveSteps.Length);
+                Assert.AreEqual(3, independentPlan.hint.progressiveSteps.Length);
                 StringAssert.Contains("independently first", independentPlan.oneNextStep);
                 StringAssert.Contains("coding task", independentPlan.oneNextStep);
                 StringAssert.DoesNotContain("one visible step at a time", independentPlan.oneNextStep);
@@ -270,7 +270,6 @@ namespace TutorStudy.Tests
                     var plan = TutorAdaptiveTeaching.Create(packId, 0, "teaching", level, false);
                     Assert.AreEqual(level, plan.assistanceLevel);
                     Assert.AreEqual(TutorAdaptiveTeaching.AssistanceLabels[level], plan.assistanceLabel);
-                    Assert.AreEqual(level + 1, plan.progressiveSteps.Length);
                     Assert.AreEqual(level + 1, plan.hint.progressiveSteps.Length);
                     Assert.IsTrue(plan.hint.redacted && !plan.hint.rawHintDisclosed);
                     Assert.IsFalse(plan.hint.available || plan.hint.revealed, "Finished steps must not advertise stale hidden hints.");

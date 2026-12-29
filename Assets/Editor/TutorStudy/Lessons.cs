@@ -1201,7 +1201,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                         }
                     }
                     else{
-                        var guide=TutorLessonGuide.For(pack,progress.index,step);
+                        var guide=TutorLessonGuide.For(pack,progress.index,step,false);
                         TutorAccessibilityUI.TaskHeading(session,guide.title);
                         if(independent){
                             DrawKeywordCues(session,guide,step);
