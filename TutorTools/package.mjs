@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const output=path.join(root,'Library/UnityTutor');
 const source=path.join(root,'Assets/Editor/TutorStudy');
-const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.41.0',
+const metadata={name:'com.tutorstudy.editor',displayName:'Tutor Study',version:'1.42.0',
   description:'Local lessons, versioned lesson packages/templates, review, debugging exercises, frame history, bounded inspection, runtime checks, virtual input, project intelligence, primitive identity validation, adaptive teaching continuity, reusable gameplay scenarios, accessible high-contrast UI, explicitly approved focused Game view capture, local bridge and optional dedicated MCP server.',
   unity:'6000.3',dependencies:{'com.unity.modules.physics':'1.0.0','com.unity.modules.ai':'1.0.0',
     'com.unity.modules.screencapture':'1.0.0','com.unity.modules.imageconversion':'1.0.0'}};
@@ -36,7 +36,7 @@ add('Tools/tutor-mcp.mjs',fs.readFileSync(path.join(root,'TutorTools/tutor-mcp.m
 add('Tools/bridge.mjs',fs.readFileSync(path.join(root,'TutorTools/bridge.mjs')));
 add('Tools/install-maintenance.mjs',fs.readFileSync(path.join(root,'TutorTools/install-maintenance.mjs')));
 add('Tools/install-maintenance.mjs.meta','fileFormatVersion: 2\nguid: 94c49e562d1e4bb9ad3095d6ac620b14\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n');
-add('README.md',`# Tutor Study 1.41.0
+add('README.md',`# Tutor Study 1.42.0
 
 Tutor Study is a standalone editor package for Unity 6000.3. It provides local
 guided lessons, lesson authoring, spaced review, debugging exercises, frame
@@ -46,14 +46,14 @@ network connection.
 
 ## Install, upgrade and verify the package
 
-1. Keep the original release archive, com.tutorstudy.editor-1.41.0.tgz, at a
+1. Keep the original release archive, com.tutorstudy.editor-1.42.0.tgz, at a
    stable location outside the Assets folder.
 2. In Unity 6000.3 open Window > Package Manager, choose the add menu and
    Install package from tarball, then select the archive.
 3. Open Tools > Unity Tutor. The lesson, review, runtime and bridge tools work
    without project-specific gameplay scripts.
 4. To upgrade from an earlier package with package identifier
-   com.tutorstudy.editor, select the 1.41.0 archive. Lesson progress, review
+   com.tutorstudy.editor, select the 1.42.0 archive. Lesson progress, review
    history and practice data in UserSettings are preserved. Keep only one
    installation. Remove any differently named older package or separate source
    copy before installing.
@@ -66,9 +66,11 @@ network connection.
 The package identifier is neutral. Sharing this archive does not share lesson
 progress, reviews, captures, takes or local bridge requests.
 
-## v1.41.0 private integration release
+## v1.42.0 practice modes
 
-Tutor Study 1.41.0 separates setup checks, attached-script implementation
+In Settings, enable Independent practice to try tasks with keyword cues and expand the walkthrough when needed. Leave it off for guided practice. This preference is saved locally per learner and project.
+
+Tutor Study 1.42.0 separates setup checks, attached-script implementation
 evidence, Play Mode runtime evidence and learner review attestations. Static
 script inspection distinguishes empty lifecycle stubs from executable method
 bodies; gameplay lessons with stub or missing implementation and unverified

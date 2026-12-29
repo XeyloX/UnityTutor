@@ -1,5 +1,11 @@
 # Tutor Study changelog (private development)
 
+## v1.42.0 - Guided and independent practice
+
+- Switch practice styles in Settings without resetting progress.
+- Expand walkthroughs and technical details on demand.
+- Distinguish implementation, explanation and testing prompts, including unfinished gameplay after setup.
+
 ## v1.41.0 - private evidence integrity, implementation/runtime separation and reload-safe pacing
 
 - Separates setup/structure checks, attached-script implementation inspection, Play Mode runtime evidence and learner review attestations. Static script inspection detects empty lifecycle stubs; gameplay lessons with stub or missing implementation and unverified runtime evidence stay steps-finished/evidence-pending instead of reporting complete. Review confirmation is explicitly an attestation, never gameplay or mastery proof.
