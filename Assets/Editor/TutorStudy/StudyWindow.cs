@@ -44,8 +44,13 @@ namespace TutorStudy
         }
     }
 
-    public sealed class StudyWindow : EditorWindow
+    public sealed class StudyWindow : EditorWindow, IHasCustomMenu
     {
+        public void AddItemsToMenu(GenericMenu menu)
+        {
+            menu.AddItem(new GUIContent("Lesson library"), false, TutorLessonLibraryWindow.Open);
+        }
+
         [MenuItem("Tools/Unity Tutor/Advanced Tools/Spaced Review")]
         private static void Open() => ShowView(false);
         [SerializeField] private StudyNavigationState navigation = new StudyNavigationState();

@@ -2,6 +2,7 @@
 
 ## v1.42.0 - Guided and independent practice
 
+- Open Lesson library from the Tutor Study window menu. Switching to a library lesson pauses your tutor lesson. Choose Resume tutor lesson to return to the saved step and hint. Each learner can keep one tutor lesson per project.
 - Switch practice styles in Settings without resetting progress.
 - Expand walkthroughs and technical details on demand.
 - Distinguish implementation, explanation and testing prompts, including unfinished gameplay after setup.

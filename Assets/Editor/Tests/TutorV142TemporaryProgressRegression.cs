@@ -111,6 +111,40 @@ namespace TutorStudy.Tests
             AssertSavedLesson();
         }
 
+        [Test]
+        public void SwitchingLessonsPreservesPracticeAcrossReloadAndExplicitCloseClearsIt()
+        {
+            SavePracticeProgress();
+            Lessons.Select(SavedLesson);
+            Lessons.Reload();
+            AssertSavedLesson();
+            Assert.AreEqual("Temporary movement practice",Lessons.PausedTitle);
+            Assert.Throws<InvalidDataException>(()=>Lessons.SetTemporary(new Lessons.Pack{id="replacement",title="Other"}));
+            Lessons.Reload();
+            Assert.IsTrue(Lessons.ResumePaused());
+            Lessons.Reload();
+            AssertPracticeProgress();
+            Assert.IsFalse(Lessons.ResumePaused());
+            Lessons.ClearTemporary();
+            Lessons.Reload();
+            Assert.IsFalse(Lessons.ResumePaused());
+            AssertSavedLesson();
+        }
+
+        [Test]
+        public void PausedLessonBelongsOnlyToItsLearner()
+        {
+            SavePracticeProgress();
+            string owner=Lessons.ActiveDeveloper;
+            Lessons.Select(SavedLesson);
+            Lessons.UseDeveloper("other-"+Guid.NewGuid().ToString("N"));
+            Assert.IsNull(Lessons.PausedTitle);
+            Assert.IsFalse(Lessons.ResumePaused());
+            Lessons.UseDeveloper(owner);
+            Assert.IsTrue(Lessons.ResumePaused());
+            AssertPracticeProgress();
+        }
+
         private static Lessons.Pack SavePracticeProgress()
         {
             Lessons.Select(SavedLesson);

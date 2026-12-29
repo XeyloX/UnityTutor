@@ -73,6 +73,7 @@ namespace TutorStudy
         }
         [Serializable] private class TemporaryRecord
         {
+            public bool paused;
             public int schema;
             public Pack[] items;
         }
@@ -90,7 +91,7 @@ namespace TutorStudy
         private static string TemporaryFile => Path.Combine(Path.GetDirectoryName(activeFile) ?? Path.Combine(Root,"UserSettings"),
             Path.GetFileNameWithoutExtension(activeFile)+"-temporary.json");
         private static Pack[] packs;
-        private static Pack temporary;
+        private static Pack temporary, paused;
         private static Book book;
         private static string problem;
         private static string progressNotice;
@@ -609,7 +610,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             details.Reset();
             packs=null;
             book=null;
-            temporary=null;
+            temporary=paused=null;
             problem=null;
             progressNotice=null;
             temporaryNotice=null;
@@ -726,7 +727,8 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             try{
                 var record=ProgressStore.Load<TemporaryRecord>(TemporaryFile,ValidTemporaryRecord,
                     out temporarySourceSuffix,MaxTemporaryRecordBytes);
-                temporary=record.items?[0];
+                if(record.paused) paused=record.items?[0];
+                else temporary=record.items?[0];
                 if(temporarySourceSuffix!=null)
                     temporaryNotice="Restored the temporary lesson from a local checkpoint ("+temporarySourceSuffix+").";
             }catch(InvalidDataException){
@@ -758,6 +760,8 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(pack==null || string.IsNullOrWhiteSpace(pack.id)) throw new ArgumentException("Temporary lesson is required.");
             string raw=JsonUtility.ToJson(pack);
             if(Encoding.UTF8.GetByteCount(raw)>MaxTemporaryBytes) throw new ArgumentException("Temporary lesson is too large to save safely.");
+            if(paused!=null && !SamePack(paused,pack))
+                throw new InvalidDataException("A tutor lesson is paused. Resume it in Lesson library and close it before replacing it.");
             Pack copy=ClonePack(pack);
             Validate(packs.Concat(new[]{copy}).ToArray());
             if(packs.Any(p=>string.Equals(p.requires,copy.id,StringComparison.Ordinal)))
@@ -765,6 +769,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             var record=new TemporaryRecord{schema=1,items=new[]{copy}};
             ProgressStore.Save(TemporaryFile,record,ValidTemporaryRecord,MaxTemporaryRecordBytes);
             temporary=copy;
+            paused=null;
             temporaryNotice=null;
             temporarySourceSuffix=null;
             temporaryLoadFailed=false;
@@ -782,7 +787,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             ClearPendingConfirmation();
             ClearCloseConfirmation();
             details.Reset();
-            temporary=null;
+            temporary=paused=null;
             temporaryNotice=null;
             temporarySourceSuffix=null;
             temporaryLoadFailed=false;
@@ -790,6 +795,34 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             ResetAutoHighlight();
             TutorLessonFlow.NotifyContextChanged();
         }
+        public static string PausedTitle { get { Catalog(); return paused?.title; } }
+
+        private static void PersistPause(Pack pack,bool pause)
+        {
+            var record=new TemporaryRecord{schema=1,items=new[]{pack},paused=pause};
+            ProgressStore.Save(TemporaryFile,record,ValidTemporaryRecord,MaxTemporaryRecordBytes);
+            temporarySourceSuffix=null;
+            temporaryNotice=null;
+            temporary=pause?null:pack;
+            paused=pause?pack:null;
+            ClearPendingConfirmation();
+            ClearCloseConfirmation();
+            details.Reset();
+            ResetAutoHighlight();
+            TutorLessonFlow.NotifyContextChanged();
+        }
+
+        public static bool ResumePaused()
+        {
+            Catalog();
+            if(paused==null) return false;
+            try { PersistPause(paused,false); persistenceError=null; return true; }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidDataException){
+                persistenceError="Could not resume the saved lesson. Check that UserSettings is writable and try again.";
+                return false;
+            }
+        }
+
         public static string Select(string id)
         {
             Catalog();
@@ -801,7 +834,10 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 book.selected=previous;
                 throw;
             }
-            if(temporary!=null) ClearTemporary();
+            if(temporary!=null){
+                try { PersistPause(temporary,true); }
+                catch { book.selected=previous; Save(); throw; }
+            }
             else{
                 ClearCloseConfirmation();
                 details.Reset();
@@ -829,7 +865,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 bool pending=previous!=null && book.For(previous).index<previous.steps.Length;
                 list.Add(new LibraryLesson{
                     id=pack.id,title=pack.title,index=index,total=pack.steps.Length,complete=complete,
-                    selected=string.Equals(book.selected,pack.id,StringComparison.Ordinal),
+                    selected=temporary==null && string.Equals(book.selected,pack.id,StringComparison.Ordinal),
                     prerequisite=string.IsNullOrEmpty(pack.requires)?"none":pack.requires+(pending?" (incomplete)":" (complete)"),
                     available=!pending,
                     progress=complete?"Complete":index==0?"Not started":"In progress - step "+(index+1)+" of "+pack.steps.Length
@@ -925,7 +961,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
             if(LessonControlsBusy() || EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode) return false;
             if(confirmation.Pending) ClearPendingConfirmation();
             string key="close|"+temporary.id;
-            return closeConfirmation.Request(key,"Close this temporary lesson? Your previous lesson stays selected.");
+            return closeConfirmation.Request(key,"Remove this tutor lesson? To keep it, cancel and open Lesson library from the Tutor Study menu.");
         }
         public static bool CancelCloseTemporary()
         {
@@ -1029,7 +1065,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
         {
             if(!(TemporaryActive && closeConfirmation.Pending)) return;
             GUILayout.Space(8);
-            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Warning,"Close this temporary lesson? Your previous lesson stays selected."));
+            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(AccessibilityTone.Warning,"Remove this tutor lesson? To keep it, cancel and open Lesson library from the Tutor Study menu."));
             TutorAccessibilityUI.ButtonRow(session,new List<TutorAccessibilityButton>{
                 new TutorAccessibilityButton{Id="lessons.confirm-close",Label="Close lesson",Enabled=environmentReady,OnClick=()=>{ConfirmCloseTemporary();}},
                 new TutorAccessibilityButton{Id="lessons.cancel-close",Label="Keep lesson",Enabled=environmentReady,Toolbar=true,OnClick=()=>{CancelCloseTemporary();}}
@@ -1369,7 +1405,22 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                 TutorAccessibilityUI.Label(session,"Lesson library",bold:true);
                 TutorAccessibilityUI.Label(session,"Optional practice lessons and saved project lessons. Choose one to start or resume; your saved progress is kept.",muted:true);
                 Lessons.LibraryLesson[] items=Array.Empty<Lessons.LibraryLesson>();
-                try { items=Lessons.Library(); }
+                try {
+                    items=Lessons.Library();
+                    if(Lessons.TemporaryActive){
+                        TutorAccessibilityUI.Label(session,"Choosing another lesson pauses your current tutor lesson. Resume it here later.",muted:true);
+                        if(TutorAccessibilityUI.Button(session,"library.current","Return to tutor lesson",fullWidth:true)){
+                            StudyWindow.ShowLessons(); Close(); return;
+                        }
+                    }else if(Lessons.PausedTitle!=null){
+                        TutorAccessibilityUI.Label(session,"Paused tutor lesson",bold:true);
+                        TutorAccessibilityUI.Label(session,Lessons.PausedTitle);
+                        if(TutorAccessibilityUI.Button(session,"library.resume","Resume tutor lesson",fullWidth:true)){
+                            if(Lessons.ResumePaused()){ StudyWindow.ShowLessons(); Close(); return; }
+                            TutorAccessibilityUI.Label(session,"Could not resume. Check that UserSettings is writable.");
+                        }
+                    }
+                }
                 catch(Exception){
                     TutorAccessibilityUI.Banner(session,AccessibleStatus.Create(AccessibilityTone.Error,"Lessons could not be loaded. Reload or ask your AI tutor to check the lesson files."));
                     if(TutorAccessibilityUI.Button(session,"library.reload","Reload")) { Lessons.Reload(); Repaint(); }

@@ -368,7 +368,8 @@ namespace TutorStudy.Tests
                 Lessons.Select("first-object");
                 Assert.IsFalse(Lessons.TemporaryActive);
                 Assert.IsFalse(Lessons.ConfirmationPending);
-                Assert.IsFalse(File.Exists(tempPath));
+                Assert.IsTrue(File.Exists(tempPath), "Switching lessons must preserve the paused checkpoint.");
+                Assert.AreEqual("Review temporary", Lessons.PausedTitle);
                 Assert.IsTrue(Lessons.Current().items.Contains("id=first-object"));
                 Assert.IsFalse(Lessons.ConfirmPendingReview());
             }
