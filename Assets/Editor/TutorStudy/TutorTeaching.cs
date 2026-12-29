@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using UnityEngine;
 
@@ -15,6 +16,193 @@ namespace TutorStudy
         public const int MaxIssues = 100, MaxSummary = 240, MaxSteps = 100;
         private static readonly string Root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
         private static readonly string IssueFile = Path.Combine(Root, "UserSettings", "TutorDeferredIssues-v1.json");
+        private static readonly Regex CueToken = new Regex(@"[A-Za-z][A-Za-z0-9_]{1,}", RegexOptions.Compiled);
+        private static readonly string[] CueTopics = {
+            "Play Mode", "movement", "gravity", "ground", "jump", "velocity", "input", "keyboard", "gamepad",
+            "camera", "rotation", "position", "scale", "collision", "collider", "physics", "animation",
+            "animator", "prefab", "trigger", "binding", "action", "script", "character controller", "vector", "axis"
+        };
+        private static readonly HashSet<string> CueStopwords = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+            "about", "after", "again", "also", "and", "ask", "before", "build", "check", "code", "complete",
+            "configure", "create", "describe", "explain", "first", "from", "have", "into", "implement", "make",
+            "next", "object", "open", "player's", "please", "report", "review", "run", "scene", "set", "should",
+            "that", "the", "then", "this", "through", "tutor", "unity", "use", "using", "verify", "what", "when",
+            "where", "with", "work", "works", "write", "your", "true", "false", "none", "default", "enabled", "disabled"
+        };
+
+        // TutorPractice.Independent is supplied by the integrator. Reflection keeps
+        // this file compiling when that helper has not been added to the worktree yet.
+        public static bool IndependentPractice
+        {
+            get
+            {
+                try
+                {
+                    foreach(var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                    {
+                        Type type = null;
+                        try { type = assembly.GetType("TutorStudy.TutorPractice", false); }
+                        catch { }
+                        if(type == null) continue;
+                        var property = type.GetProperty("Independent", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                        if(property == null || property.PropertyType != typeof(bool) || !property.CanRead) continue;
+                        return (bool)property.GetValue(null, null);
+                    }
+                }
+                catch { }
+                return false;
+            }
+        }
+
+        public static bool IsCodeTask(Lessons.Step step) => step != null && step.kind == "scriptAsset";
+        public static bool IsEditorTask(Lessons.Step step) => step != null && !string.IsNullOrWhiteSpace(step.kind) &&
+            step.kind != "reviewCheckpoint" && step.kind != "scriptAsset";
+
+        private static string[] VisibleLines(Lessons.Step step)
+        {
+            if(step == null || string.IsNullOrWhiteSpace(step.text)) return Array.Empty<string>();
+            return (step.text ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n')
+                .Select(line => (line ?? "").Trim().TrimStart('-', '*', '•').Trim())
+                .Where(line => line.Length > 0).ToArray();
+        }
+
+        private static bool IsWhyLine(string line) =>
+            !string.IsNullOrWhiteSpace(line) && line.TrimStart().StartsWith("Why:", StringComparison.OrdinalIgnoreCase);
+
+        private static string CommandLine(string line)
+        {
+            string cleaned = (line ?? "").Trim().TrimStart('-', '*', '•').Trim();
+            int colon = cleaned.IndexOf(':');
+            if(colon > 0 && colon <= 40)
+            {
+                string prefix = cleaned.Substring(0, colon);
+                string rest = cleaned.Substring(colon + 1).Trim();
+                string lowerPrefix = prefix.Trim().ToLowerInvariant();
+                bool commandPrefix = Regex.IsMatch(lowerPrefix, @"^(please\s+)?(implement|test|verify|run|play|explain|describe|write|create|build|add|make|draft|code)\b") &&
+                    !Regex.IsMatch(lowerPrefix, @"\b(review|checkpoint|step|task|prompt|objective)\b");
+                if(rest.Length > 0 && !commandPrefix && prefix.IndexOf('.') < 0 && prefix.IndexOf('?') < 0) cleaned = rest;
+            }
+            return cleaned;
+        }
+
+        private static string DirectReviewAction(string line)
+        {
+            string value = CommandLine(line).ToLowerInvariant();
+            foreach(string prefix in new[] {"please ", "now ", "next, ", "next ", "then ", "finally, ", "finally ", "first, ", "first "})
+            {
+                if(value.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    value = value.Substring(prefix.Length).TrimStart();
+                    break;
+                }
+            }
+            if(Regex.IsMatch(value, @"^(implement|write|create|build|add|make|draft|code)\b")) return "implement";
+            if(Regex.IsMatch(value, @"^(test|verify|run|play)\b")) return "test";
+            if(Regex.IsMatch(value, @"^(explain|describe|summarize|tell)\b")) return "explain";
+            return null;
+        }
+
+        public static string ReviewKind(Lessons.Step step)
+        {
+            if(step == null) return "explain";
+            string[] lines = VisibleLines(step).Where(line => !IsWhyLine(line)).ToArray();
+            foreach(string line in lines)
+            {
+                string action = DirectReviewAction(line);
+                if(!string.IsNullOrEmpty(action)) return action;
+            }
+            foreach(string line in lines)
+            {
+                string lower = CommandLine(line).ToLowerInvariant();
+                if(Regex.IsMatch(lower, @"\b(explain|describe|explanation|in your own words)\b")) return "explain";
+                if(Regex.IsMatch(lower, @"\b(test|verify|play mode|playmode|runtime check|movement check)\b")) return "test";
+                if(Regex.IsMatch(lower, @"\b(implement|write code|write the code|create the script|add code|build the)\b")) return "implement";
+            }
+            return "explain";
+        }
+
+        public static string ReviewPrompt(Lessons.Step step)
+        {
+            string[] lines = VisibleLines(step).Where(line => !IsWhyLine(line)).ToArray();
+            if(lines.Length == 0) return "Review your work";
+            string kind = ReviewKind(step);
+            string chosen = lines.FirstOrDefault(line => string.Equals(DirectReviewAction(line), kind, StringComparison.Ordinal));
+            if(string.IsNullOrEmpty(chosen))
+            {
+                chosen = lines.FirstOrDefault(line =>
+                {
+                    string lower = CommandLine(line).ToLowerInvariant();
+                    if(kind == "explain") return Regex.IsMatch(lower, @"\b(explain|describe|explanation|in your own words)\b");
+                    if(kind == "test") return Regex.IsMatch(lower, @"\b(test|verify|play mode|playmode|runtime check|movement check)\b");
+                    return Regex.IsMatch(lower, @"\b(implement|write code|write the code|create the script|add code|build the)\b");
+                });
+            }
+            if(string.IsNullOrEmpty(chosen)) chosen = lines[0];
+            string prompt = CommandLine(chosen).Trim().TrimEnd('.', '!', '?', ';', ':', ',');
+            return prompt.Length == 0 ? "Review your work" : prompt;
+        }
+
+        private static void AddCue(List<string> cues, string raw)
+        {
+            string value = (raw ?? "").Trim().Trim('\'', '"', '`', '.', ',', ':', ';', '(', ')').Trim();
+            if(value.Length < 2 || value.Length > 40) return;
+            if(value.IndexOf(' ') >= 0 && !CueTopics.Contains(value, StringComparer.OrdinalIgnoreCase)) return;
+            if(CueStopwords.Contains(value)) return;
+            if(value.All(ch => char.IsDigit(ch) || ch == '.' || ch == '_')) return;
+            if(cues.Any(existing => string.Equals(existing, value, StringComparison.OrdinalIgnoreCase))) return;
+            cues.Add(value);
+        }
+
+        private static void AddFieldCue(List<string> cues, string raw)
+        {
+            if(string.IsNullOrWhiteSpace(raw)) return;
+            string value = raw.Trim();
+            if(value.StartsWith("Assets/", StringComparison.Ordinal) || value.StartsWith("Packages/", StringComparison.Ordinal))
+            {
+                value = Path.GetFileNameWithoutExtension(value);
+            }
+            else if(value.IndexOf('/') >= 0 || value.IndexOf('\\') >= 0)
+            {
+                value = Path.GetFileNameWithoutExtension(value);
+            }
+            int dot = value.LastIndexOf('.');
+            if(dot >= 0 && dot < value.Length - 1) value = value.Substring(dot + 1);
+            int plus = value.LastIndexOf('+');
+            if(plus >= 0 && plus < value.Length - 1) value = value.Substring(plus + 1);
+            if(value.Length <= 32 && value.IndexOf(' ') < 0) AddCue(cues, value);
+            else foreach(Match token in CueToken.Matches(value)) AddCue(cues, token.Value);
+        }
+
+        public static string[] KeywordCues(Lessons.Step step)
+        {
+            var cues = new List<string>();
+            if(step == null) return cues.ToArray();
+            // Only visible lesson fields and text are inspected; step.hint is never read.
+            AddFieldCue(cues, step.target);
+            AddFieldCue(cues, step.component);
+            AddFieldCue(cues, step.property);
+            AddFieldCue(cues, step.value);
+            if(step.alternatives != null)
+                foreach(string alternative in step.alternatives) AddFieldCue(cues, alternative);
+            string text = step.text ?? "";
+            foreach(Match quoted in Regex.Matches(text, "'([^'\r\n]{2,40})'|\"([^\"\r\n]{2,40})\""))
+            {
+                string value = quoted.Groups[1].Success ? quoted.Groups[1].Value : quoted.Groups[2].Value;
+                if(value.Length <= 32 && value.IndexOf(' ') < 0) AddCue(cues, value);
+            }
+            foreach(Match token in Regex.Matches(text, @"\b[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+\b"))
+                AddCue(cues, token.Value);
+            foreach(Match token in Regex.Matches(text, @"\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+\b"))
+                AddCue(cues, token.Value);
+            foreach(Match token in Regex.Matches(text, @"\b[A-Z]{3,8}\b"))
+                AddCue(cues, token.Value);
+            foreach(string topic in CueTopics)
+            {
+                if(Regex.IsMatch(text, @"(?<![A-Za-z])" + Regex.Escape(topic) + @"(?![A-Za-z])", RegexOptions.IgnoreCase))
+                    AddCue(cues, topic);
+            }
+            return cues.Take(5).ToArray();
+        }
 
         [Serializable] public class PortableIssue
         {

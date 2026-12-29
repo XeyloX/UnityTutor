@@ -32,6 +32,9 @@ namespace TutorStudy
             public string progressMode, progressState, progressMessage;
             public string title, instruction, progressLabel, feedback, language;
             public string taskTitle, taskWhy, objectiveId, validationIntent;
+            public string nextAction, reviewKind;
+            public string[] keywordCues = Array.Empty<string>();
+            public bool independentPractice;
             public string setupEvidence, implementationEvidence, runtimeEvidence, knowledgeEvidence, evidenceStatus, evidenceSummary, evidenceBoundary;
             public string[] missingEvidence = Array.Empty<string>();
             public string[] taskHowTo = Array.Empty<string>();
@@ -197,9 +200,16 @@ namespace TutorStudy
                         view.expected = assess.evidencePending ? "All lesson checks and required evidence verified." : "All lesson checks satisfied.";
                         view.actual = assess.evidencePending ? "Steps finished; evidence pending: " + string.Join(", ", assess.missingEvidence ?? Array.Empty<string>()) + "." : "Lesson complete.";
                         view.feedback = assess.evidencePending ? assess.evidenceSummary : "Lesson complete.";
-                        view.instruction = assess.evidencePending
-                            ? "Ask your tutor to guide the missing implementation or Play Mode runtime verification. Confirming a review is not gameplay proof."
-                            : "";
+                        view.taskTitle = assess.evidencePending ? "Steps finished - required evidence pending" : "Lesson complete";
+                        view.objectiveId = pack.id + (assess.evidencePending ? ":evidence" : ":complete");
+                        view.validationIntent = assess.evidencePending ? "evidence" : "complete";
+                        view.taskHowTo = assess.evidencePending ? PendingHowTo(assess) : new[] {"No further action is required."};
+                        view.taskWhy = assess.evidenceBoundary ?? "";
+                        view.keywordCues = assess.evidencePending ? PendingCues(assess) : Array.Empty<string>();
+                        view.reviewKind = "evidence";
+                        view.independentPractice = TutorTeaching.IndependentPractice;
+                        view.nextAction = assess.evidencePending ? PendingNextAction(assess) : "No further action required.";
+                        view.instruction = view.nextAction;
                         view.boundary = assess.evidenceBoundary;
                         view.hintAvailable = false; view.hintRevealed = false;
                         view.status = assess.evidencePending ? "evidence-pending" : "complete";
@@ -223,6 +233,10 @@ namespace TutorStudy
                         view.taskTitle = guide.title; view.taskHowTo = guide.howTo ?? Array.Empty<string>();
                         view.taskWhy = guide.why; view.objectiveId = guide.objectiveId;
                         view.validationIntent = guide.validationIntent;
+                        view.keywordCues = guide.keywordCues ?? Array.Empty<string>();
+                        view.independentPractice = guide.independentPractice;
+                        view.reviewKind = step.kind == "reviewCheckpoint" ? TutorTeaching.ReviewKind(step) : "";
+                        view.nextAction = NextAction(step, check);
                         view.boundary = assess.blocked ? "Prerequisite incomplete; complete prerequisite evidence before advancing." :
                             step.kind == "reviewCheckpoint" ? "Review checkpoint is a learner attestation, not automated verification." :
                             "Implementation evidence is verified separately from knowledge; explanations may distinguish implementation defects from learning gaps.";
@@ -268,6 +282,8 @@ namespace TutorStudy
                     Append(items, "view.highlight.resolution=" + view.highlightStatus + ";provider=" + view.highlightProvider + ";action=" + view.highlightAction + ";shown=" + view.highlightShown);
                     Append(items, "view.progress.mode=" + view.progressMode + ";state=" + view.progressState + ";remainingMs=" + view.progressRemainingMs);
                     Append(items, "view.task.guide=objective:" + view.objectiveId + ";howTo:" + (view.taskHowTo?.Length ?? 0) + ";why:" + !string.IsNullOrEmpty(view.taskWhy) + ";intent:" + view.validationIntent);
+                    Append(items, "view.nextAction=" + view.nextAction);
+                    Append(items, "view.guidance=review:" + view.reviewKind + ";independent:" + view.independentPractice + ";cues:" + string.Join(",", view.keywordCues ?? Array.Empty<string>()));
                 }
             }
             catch(Exception e)
@@ -300,19 +316,94 @@ namespace TutorStudy
         }
         public static string ExpectedText(Lessons.Step step) => Expected(step);
         public static string ActualText(Lessons.Step step, Lessons.Check check) => Actual(step, check);
+        private static string PendingNextAction(TutorTeaching.Assessment assess)
+        {
+            string[] missing = assess?.missingEvidence ?? Array.Empty<string>();
+            if(missing.Contains("implementation"))
+                return "Next: ask your tutor to guide the missing implementation in your script, then re-check it. Review confirmation is not implementation or gameplay proof.";
+            if(missing.Contains("runtime"))
+                return "Next: ask your tutor to run a Play Mode runtime check on the lesson targets. Setup checks and review confirmation are not gameplay proof.";
+            if(missing.Contains("setup"))
+                return "Next: complete the remaining setup checks, then re-check the lesson.";
+            return "Next: ask your tutor to review the remaining lesson evidence.";
+        }
+
+        private static string[] PendingHowTo(TutorTeaching.Assessment assess)
+        {
+            var list = new List<string>();
+            string[] missing = assess?.missingEvidence ?? Array.Empty<string>();
+            if(missing.Contains("implementation"))
+            {
+                list.Add("Implement the missing behavior in the lesson script rather than relying on an empty or stub method.");
+                list.Add("Ask your tutor to check the implementation evidence, then re-check the lesson.");
+            }
+            if(missing.Contains("runtime"))
+            {
+                list.Add("Run the lesson in Play Mode or ask your tutor to run a runtime check on the lesson targets.");
+                list.Add("Treat setup checks and review confirmation as separate from runtime proof.");
+            }
+            if(missing.Contains("setup")) list.Add("Complete the remaining setup checks, then re-check the lesson.");
+            if(list.Count == 0) list.Add("Ask your tutor to review the remaining lesson evidence.");
+            return list.ToArray();
+        }
+
+        private static string[] PendingCues(TutorTeaching.Assessment assess)
+        {
+            var cues = new List<string>();
+            string[] missing = assess?.missingEvidence ?? Array.Empty<string>();
+            if(missing.Contains("implementation"))
+            {
+                cues.Add("implementation");
+                cues.Add("script");
+            }
+            if(missing.Contains("runtime"))
+            {
+                cues.Add("Play Mode");
+                cues.Add("runtime check");
+            }
+            if(missing.Contains("setup")) cues.Add("setup");
+            return cues.Take(5).ToArray();
+        }
+
         public static string ReviewInstruction(Lessons.Pack pack, Lessons.Step step)
         {
+            return ReviewInstruction(pack, step, TutorTeaching.IndependentPractice);
+        }
+
+        public static string ReviewInstruction(Lessons.Pack pack, Lessons.Step step, bool independent)
+        {
+            string kind = TutorTeaching.ReviewKind(step);
+            if(kind == "implement" || kind == "test") return ReviewAction(step, kind, independent);
             string title = pack?.title ?? "";
             if(title.IndexOf("movement", StringComparison.OrdinalIgnoreCase) >= 0)
                 return "Explain how your movement works to your AI tutor.";
             return "Explain your work to your AI tutor.";
         }
 
+        private static string ReviewAction(Lessons.Step step, string kind, bool independent)
+        {
+            string prompt = TutorTeaching.ReviewPrompt(step);
+            if(kind == "test")
+                return independent
+                    ? "Attempt this test yourself first: " + prompt + ". Then ask your AI tutor to check the observed result without revealing the full solution."
+                    : prompt + ", then ask your AI tutor to check the observed result.";
+            return independent
+                ? "Attempt this task first without step-by-step help: " + prompt + ". Then ask your AI tutor to check your attempt without revealing the full solution."
+                : prompt + ", then ask your AI tutor to check your work.";
+        }
+
         public static string NextAction(Lessons.Step step, Lessons.Check check)
         {
             if(check == null) return "Complete this step in Unity.";
             if(step == null) return string.IsNullOrWhiteSpace(check.detail) ? (check.passed ? "Ready to continue." : "Complete this step in Unity.") : check.detail;
-            if(step.kind == "reviewCheckpoint") return check.passed ? "Review complete." : "Explain your work to your AI tutor.";
+            if(step.kind == "reviewCheckpoint")
+            {
+                if(check.passed) return "Review complete.";
+                string reviewKind = TutorTeaching.ReviewKind(step);
+                if(reviewKind == "implement" || reviewKind == "test")
+                    return ReviewAction(step, reviewKind, TutorTeaching.IndependentPractice);
+                return "Explain your work to your AI tutor.";
+            }
             if(check.passed) return "Ready to continue.";
             string target = string.IsNullOrWhiteSpace(step.target) ? "the object" : step.target.Trim();
             string detail = check.detail ?? "";
@@ -404,7 +495,13 @@ namespace TutorStudy
             if(check == null) return "No result is available for this step yet.";
             if(step == null) return string.IsNullOrEmpty(check.detail) ? (check.passed ? "Ready to continue." : "Complete this step in Unity.") : check.detail;
             if(step.kind == "reviewCheckpoint")
-                return check.passed ? "Review complete." : "After the review, continue.";
+            {
+                if(check.passed) return "Review complete.";
+                string reviewKind = TutorTeaching.ReviewKind(step);
+                if(reviewKind == "implement" || reviewKind == "test")
+                    return ReviewAction(step, reviewKind, TutorTeaching.IndependentPractice);
+                return "After the review, continue.";
+            }
             if(check.passed) return "Ready to continue.";
             return NextAction(step, check);
         }
@@ -573,7 +670,15 @@ namespace TutorStudy
                 case "package": return "Package registered: " + s.target + (string.IsNullOrEmpty(s.value) ? "" : " version " + s.value);
                 case "inputSystem": return "Input System enabled and supported";
                 case "sceneOpen": return "Active scene is " + s.target + " in Edit mode";
-                case "reviewCheckpoint": return "Learner explanation and external review confirmation";
+                case "reviewCheckpoint":
+                {
+                    string reviewKind = TutorTeaching.ReviewKind(s);
+                    if(reviewKind == "implement")
+                        return "Learner implements the requested change and receives external review confirmation (attestation only; not gameplay proof)";
+                    if(reviewKind == "test")
+                        return "Learner tests the behavior in Play Mode, observes the result and receives external review confirmation (attestation only; not gameplay proof)";
+                    return "Learner explanation and external review confirmation";
+                }
                 default: return s.kind + " check for " + (s.target ?? "");
             }
         }

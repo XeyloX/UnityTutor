@@ -80,14 +80,19 @@ namespace TutorStudy
                     return NoLessonPlan(requestedMode, assistanceLevel, independent, reportedHistory, learner, preference);
             }
             var pack = Lessons.FindPack(lessonId);
-            int total = pack.steps.Length;
-            int stepIndex = index < 0 ? Mathf.Clamp(Lessons.ProgressFor(pack).index, 0, total - 1) : Mathf.Clamp(index, 0, total - 1);
             var progress = Lessons.ProgressFor(pack);
+            int total = pack.steps.Length;
+            bool stepsAlreadyComplete = progress.index >= total;
+            int stepIndex = stepsAlreadyComplete ? Math.Max(0, total - 1) :
+                (index < 0 ? Mathf.Clamp(progress.index, 0, total - 1) : Mathf.Clamp(index, 0, total - 1));
             var assessment = TutorTeaching.Assess(pack.id, stepIndex);
             var step = pack.steps[stepIndex];
             bool blocked = assessment.blocked;
             bool complete = assessment.complete;
             bool partial = assessment.partial;
+            bool attemptFirst = independent || TutorTeaching.IndependentPractice;
+            string[] cues = TutorTeaching.KeywordCues(step);
+            string[] pendingCues = assessment.stepsComplete && assessment.evidencePending ? PendingCues(assessment) : cues;
 
             string classification;
             if(blocked) classification = "prerequisite-gap";
@@ -105,12 +110,12 @@ namespace TutorStudy
             if(blocked) next = "Complete prerequisite '" + pack.requires + "' first, then return to this objective.";
             else if(complete) next = "Ask the learner to explain one design decision and apply it to a small variation without help.";
             else if(assessment.stepsComplete && assessment.evidencePending)
-                next = assessment.implementationRequired && !assessment.implementationVerified
-                    ? "Teach the missing implementation step so the script contains real behavior, then re-check before treating setup steps as proof of gameplay. Review confirmation is not implementation or runtime proof."
-                    : "Run or guide an actual Play Mode runtime check on the lesson targets; setup checks and a learner review confirmation are not gameplay proof.";
-            else if(step.kind == "reviewCheckpoint") next = "Ask the learner to explain the implementation in their own words; keep review learner-confirmed. A review confirmation is not gameplay proof.";
+                next = PendingNext(assessment, pendingCues);
+            else if(step.kind == "reviewCheckpoint") next = ReviewNext(step, cues);
             else if(requestedMode == "diagnostic") next = "Ask the learner to observe the current scene or component and describe what happens; do not change progress.";
             else if(requestedMode == "review") next = "Ask the learner to justify why the current implementation meets or misses this objective before editing.";
+            else if(TutorTeaching.IsCodeTask(step) || TutorTeaching.IsEditorTask(step))
+                next = CodeEditorNext(step, requestedMode, assessment, attemptFirst, cues);
             else if(requestedMode == "implement" && assessment.implementation == "verified")
                 next = "Compare the current implementation with one alternative valid approach and explain the trade-off.";
             else if(requestedMode == "implement")
@@ -123,8 +128,8 @@ namespace TutorStudy
                 next = "Ask the learner to predict the expected result, inspect the relevant control, make one small change and check again.";
 
             var hint = new HintPlan {
-                available = !string.IsNullOrWhiteSpace(step.hint),
-                revealed = progress.hint,
+                available = !assessment.stepsComplete && !string.IsNullOrWhiteSpace(step.hint),
+                revealed = !assessment.stepsComplete && progress.hint,
                 rawHintDisclosed = false,
                 maxLevel = MaxAssistance,
                 learnerAction = assessment.implementation == "verified" && !complete
@@ -135,11 +140,42 @@ namespace TutorStudy
 
             var alternatives = new List<string>();
             string kind = step.kind;
-            if(step.kind == "reviewCheckpoint")
+            if(assessment.stepsComplete)
             {
-                alternatives.Add("Ask the learner to explain the code or scene setup in their own words.");
-                alternatives.Add("Ask the learner to predict what changes if one setting or line is modified.");
-                alternatives.Add("Ask the learner to compare the current approach with one simpler valid alternative.");
+                if(assessment.evidencePending)
+                {
+                    alternatives.Add("Review the pending evidence: " + MissingLabel(assessment) + ".");
+                    alternatives.Add("Ask the tutor to guide the missing evidence check without treating review confirmation as proof.");
+                    alternatives.Add("Re-check the lesson only after the missing evidence is recorded.");
+                }
+                else
+                {
+                    alternatives.Add("Explain one design decision from the finished lesson without help.");
+                    alternatives.Add("Apply the lesson to a small variation and verify the result independently.");
+                    alternatives.Add("Compare two valid approaches and explain the trade-off.");
+                }
+            }
+            else if(step.kind == "reviewCheckpoint")
+            {
+                string reviewKind = TutorTeaching.ReviewKind(step);
+                if(reviewKind == "implement")
+                {
+                    alternatives.Add("Ask the learner to implement the requested change first, then check the attempt without giving the full solution.");
+                    alternatives.Add("Ask the learner to predict what should change, make one small attempt and compare the result.");
+                    alternatives.Add("If stuck, offer one optional keyword cue" + (cues.Length > 0 ? " such as " + string.Join(", ", cues) : "") + " rather than a full worked answer.");
+                }
+                else if(reviewKind == "test")
+                {
+                    alternatives.Add("Ask the learner to test the requested behavior in Play Mode and report what they observe.");
+                    alternatives.Add("Ask the learner to predict the expected runtime result before testing.");
+                    alternatives.Add("Ask the learner to compare the observed result with the lesson goal without treating review confirmation as gameplay proof.");
+                }
+                else
+                {
+                    alternatives.Add("Ask the learner to explain the code or scene setup in their own words.");
+                    alternatives.Add("Ask the learner to predict what changes if one setting or line is modified.");
+                    alternatives.Add("Ask the learner to compare the current approach with one simpler valid alternative.");
+                }
             }
             else if(kind == "position" || kind == "rotation" || kind == "scale" || kind == "movement" || kind == "cameraMovement")
             {
@@ -263,11 +299,12 @@ namespace TutorStudy
             var learningContract = TutorAdaptivePolicy.BuildLearningContract();
 
             var combinedAlternatives = new List<string>();
-            foreach(var solution in validSolutionItems)
-            {
-                string detail = Sanitize(solution.detail);
-                if(detail.Length > 0 && !combinedAlternatives.Contains(detail, StringComparer.OrdinalIgnoreCase)) combinedAlternatives.Add(detail);
-            }
+            if(!assessment.stepsComplete)
+                foreach(var solution in validSolutionItems)
+                {
+                    string detail = Sanitize(solution.detail);
+                    if(detail.Length > 0 && !combinedAlternatives.Contains(detail, StringComparer.OrdinalIgnoreCase)) combinedAlternatives.Add(detail);
+                }
             foreach(var generic in alternatives)
                 if(!combinedAlternatives.Contains(generic, StringComparer.OrdinalIgnoreCase)) combinedAlternatives.Add(generic);
             if(combinedAlternatives.Count < 3) combinedAlternatives.Add("Open the relevant Unity window and inspect before editing.");
@@ -281,11 +318,25 @@ namespace TutorStudy
             else if(assessment.implementation == "verified") difficulty = "independent-application";
             else difficulty = "guided-observation";
 
+            string objective = step.text;
             string practice = blocked
                 ? "Before this lesson, practise the prerequisite objective in the current project and verify it."
                 : "In the current project, attempt a small variation of '" + step.text + "'" +
                   (string.IsNullOrWhiteSpace(step.target) ? "" : " on '" + step.target + "'") +
                   " and explain the observed result before checking.";
+            if(!blocked && assessment.stepsComplete)
+            {
+                if(assessment.evidencePending)
+                {
+                    objective = "Finish the required lesson evidence: " + MissingLabel(assessment) + ".";
+                    practice = "Complete the remaining evidence checks (" + MissingLabel(assessment) + ") and re-check. Review confirmation is not gameplay proof.";
+                }
+                else
+                {
+                    objective = "Lesson steps complete; apply one design decision independently and explain your reasoning.";
+                    practice = "Apply one design decision from this lesson to a small variation without assistance, then explain the result.";
+                }
+            }
 
             var support = new List<string>();
             for(int i = 0; i <= assistanceLevel && i < AssistanceLabels.Length; i++) support.Add(AssistanceLabels[i]);
@@ -298,7 +349,7 @@ namespace TutorStudy
                 assistanceLabel = AssistanceLabels[assistanceLevel], stepIndex = stepIndex, total = total,
                 automaticProgressMutation = false, automaticAdvance = false,
                 independent = independent, aiAssisted = !independent, partialObjective = partial, complete = complete,
-                prerequisiteBlocked = blocked, objective = step.text, stepKind = step.kind, target = step.target ?? "",
+                prerequisiteBlocked = blocked, objective = objective, stepKind = step.kind, target = step.target ?? "",
                 status = assessment.status, implementation = assessment.implementation, knowledge = assessment.knowledge,
                 prerequisite = assessment.prerequisite, oneNextStep = next, classification = classification,
                 assessmentBoundary = "Automated checks measure setup and implementation evidence; they do not by themselves prove understanding or a learning deficiency. Setup checks, script implementation inspection, Play Mode runtime checks and learner review confirmation are separate evidence; review confirmation is never gameplay proof, and runtime or understanding remain separate assessments.",
@@ -371,10 +422,95 @@ namespace TutorStudy
                     ";pending=" + (assessment != null && assessment.evidencePending ? "true" : "false") +
                     ";setup=" + (assessment?.setupEvidence ?? "") + ";implementation=" + (assessment?.implementationEvidence ?? "") +
                     ";runtime=" + (assessment?.runtimeEvidence ?? "") + ";review=" + (assessment?.knowledgeEvidence ?? ""),
+                "guidance.independent=" + (attemptFirst ? "true" : "false") +
+                    ";cues=" + (pendingCues.Length == 0 ? "none" : string.Join(",", pendingCues)),
                 "reviewConfirmationIsNotGameplayProof=true;evidenceSeparated=true;progressMutation=false"
             };
             plan.items = items.ToArray();
             return plan;
+        }
+
+        private static string MissingLabel(TutorTeaching.Assessment assessment)
+        {
+            string[] missing = assessment?.missingEvidence ?? Array.Empty<string>();
+            return missing.Length == 0 ? "required evidence" : string.Join(", ", missing);
+        }
+
+        private static string[] PendingCues(TutorTeaching.Assessment assessment)
+        {
+            var cues = new List<string>();
+            string[] missing = assessment?.missingEvidence ?? Array.Empty<string>();
+            if(missing.Contains("implementation"))
+            {
+                cues.Add("implementation");
+                cues.Add("script");
+            }
+            if(missing.Contains("runtime"))
+            {
+                cues.Add("Play Mode");
+                cues.Add("runtime check");
+            }
+            if(missing.Contains("setup")) cues.Add("setup");
+            return cues.Take(5).ToArray();
+        }
+
+        private static string CueSuffix(string[] cues)
+        {
+            if(cues == null || cues.Length == 0) return "";
+            return " Optional cues if asked: " + string.Join(", ", cues) + ".";
+        }
+
+        private static string LowerFirst(string value)
+        {
+            if(string.IsNullOrEmpty(value)) return "";
+            return char.ToLowerInvariant(value[0]) + value.Substring(1);
+        }
+
+        private static string PendingNext(TutorTeaching.Assessment assessment, string[] cues)
+        {
+            string[] missing = assessment?.missingEvidence ?? Array.Empty<string>();
+            if(missing.Contains("implementation"))
+                return "Next: teach the missing implementation step so the script contains real behavior, then re-check it before treating setup checks as proof. Review confirmation is not implementation or runtime proof." + CueSuffix(cues);
+            if(missing.Contains("runtime"))
+                return "Next: run or guide an actual Play Mode runtime check on the lesson targets; setup checks and a learner review confirmation are not gameplay proof." + CueSuffix(cues);
+            if(missing.Contains("setup"))
+                return "Next: complete the remaining setup checks, then re-check the lesson." + CueSuffix(cues);
+            return "Next: review the remaining required lesson evidence; setup checks and review confirmation are not gameplay proof.";
+        }
+
+        private static string ReviewNext(Lessons.Step step, string[] cues)
+        {
+            string kind = TutorTeaching.ReviewKind(step);
+            if(kind == "explain")
+                return "Ask the learner to explain the implementation in their own words; keep review learner-confirmed. A review confirmation is not gameplay proof.";
+            string prompt = LowerFirst(TutorTeaching.ReviewPrompt(step));
+            if(kind == "test")
+                return "Ask the learner to " + prompt + ", report the observed result, and check the result without giving the full solution. A review confirmation is not gameplay proof." + CueSuffix(cues);
+            return "Ask the learner to " + prompt + " first without step-by-step instructions; check the learner's attempt without giving the full solution. A review confirmation is not gameplay proof." + CueSuffix(cues);
+        }
+
+        private static string CodeEditorNext(Lessons.Step step, string mode, TutorTeaching.Assessment assessment,
+            bool attemptFirst, string[] cues)
+        {
+            string task = TutorTeaching.IsCodeTask(step) ? "coding task" : "Editor task";
+            string suffix = CueSuffix(cues);
+            if(mode == "implement" && assessment.implementation == "verified")
+                return "Compare the current implementation with one alternative valid approach and explain the trade-off.";
+            if(mode == "practice" && assessment.implementation == "verified")
+                return attemptFirst
+                    ? "Repeat a small variation of this objective without assistance, then explain the result." + suffix
+                    : "Guide a small variation of this objective one step at a time, asking the learner to report each result, then explain the outcome." + suffix;
+            if(mode == "implement")
+                return attemptFirst
+                    ? "Let the learner attempt one small implementation change independently first, without a guided recipe or full solution; offer at most one optional keyword cue if asked. Then ask them to re-check it and explain why it worked." + suffix
+                    : "Guide one visible implementation change toward this objective one step at a time, asking the learner to perform each action and report the result; stop before giving the full solution." + suffix;
+            if(mode == "practice")
+                return attemptFirst
+                    ? "Let the learner attempt a small variation of this " + task + " independently first without a guided recipe or full solution; offer at most one optional keyword cue if asked, then ask them to explain the result." + suffix
+                    : "Guide this " + task + " one step at a time, asking the learner to perform each action and report the result; stop before giving the full solution." + suffix;
+            return attemptFirst
+                ? "Let the learner attempt this " + task + " independently first, without a guided recipe or full solution; offer at most one optional keyword cue if asked. After the attempt, ask them to explain what they observed and check their work." + suffix
+                : "Guide this " + task + " one visible step at a time, asking the learner to perform each action and report the result; stop before giving the full solution." + suffix;
         }
 
         private static Plan NoLessonPlan(string mode, int assistanceLevel, bool independent, string[] reportedHistory, string learner, string preference)

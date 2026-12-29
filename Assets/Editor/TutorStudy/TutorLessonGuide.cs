@@ -13,6 +13,8 @@ namespace TutorStudy
         public string[] howTo=Array.Empty<string>();
         public string why="";
         public string validationIntent="scene-structure";
+        public string[] keywordCues=Array.Empty<string>();
+        public bool independentPractice;
     }
 
     // Backward-compatible guidance derived from existing lesson fields. A step's
@@ -23,18 +25,88 @@ namespace TutorStudy
     {
         public static LessonStepGuide For(Lessons.Pack pack, int index, Lessons.Step step)
         {
+            return For(pack,index,step,TutorTeaching.IndependentPractice);
+        }
+
+        public static LessonStepGuide For(Lessons.Pack pack, int index, Lessons.Step step, bool independent)
+        {
             var guide=new LessonStepGuide();
             if(pack==null||step==null) return guide;
             guide.objectiveId=(string.IsNullOrEmpty(pack.id)?"lesson":pack.id)+":"+(index+1);
             guide.validationIntent=IntentFor(step.kind);
+            guide.keywordCues=TutorTeaching.KeywordCues(step);
+            guide.independentPractice=independent;
             string title,why;
             string[] explicitLines=ParseText(step.text,out title,out why);
             guide.title=title;
             guide.why=why;
-            guide.howTo=explicitLines.Length>0?explicitLines:DerivedHowTo(step);
+            bool review=step.kind=="reviewCheckpoint";
+            bool attemptFirst=independent&&!review&&(TutorTeaching.IsCodeTask(step)||TutorTeaching.IsEditorTask(step));
+            if(attemptFirst)
+                guide.howTo=AttemptFirstHowTo(step,guide.keywordCues);
+            else if(review)
+            {
+                guide.howTo=explicitLines.Length>0?explicitLines:DerivedReviewHowTo(step,independent);
+                guide.howTo=AppendCueLine(guide.howTo,guide.keywordCues);
+            }
+            else
+                guide.howTo=explicitLines.Length>0?explicitLines:DerivedHowTo(step);
             if(string.IsNullOrEmpty(guide.why)) guide.why=DerivedWhy(step);
             if(guide.howTo.Length>8) guide.howTo=guide.howTo.Take(8).ToArray();
             return guide;
+        }
+
+        static string[] AttemptFirstHowTo(Lessons.Step step,string[] cues)
+        {
+            bool code=TutorTeaching.IsCodeTask(step);
+            var list=new List<string>{
+                code?"Attempt this code task yourself first without step-by-step instructions."
+                    :"Attempt this Editor task yourself first without step-by-step instructions.",
+                "If you get stuck, ask your tutor for one optional keyword cue instead of the full solution.",
+                code?"After your attempt, ask your tutor to check your code and explain your reasoning."
+                    :"After your attempt, ask your tutor to check your work and explain your reasoning."
+            };
+            return AppendCueLine(list.ToArray(),cues);
+        }
+
+        static string[] DerivedReviewHowTo(Lessons.Step step,bool independent)
+        {
+            string kind=TutorTeaching.ReviewKind(step);
+            string prompt=TutorTeaching.ReviewPrompt(step);
+            var list=new List<string>();
+            if(kind=="implement")
+            {
+                if(independent)
+                {
+                    list.Add("Attempt this checkpoint yourself first: "+prompt+".");
+                    list.Add("Ask your tutor to check your attempt without revealing the full solution.");
+                }
+                else
+                {
+                    list.Add(prompt+".");
+                    list.Add("Then ask your tutor to check your work and explain any gap.");
+                }
+            }
+            else if(kind=="test")
+            {
+                list.Add(prompt+".");
+                list.Add("Observe the result and ask your tutor to check what actually happened; a review confirmation is not gameplay proof.");
+            }
+            else
+            {
+                list.Add("Explain your implementation in your own words.");
+                list.Add("Ask your tutor to check your explanation and point out one gap without taking over the task.");
+            }
+            return list.ToArray();
+        }
+
+        static string[] AppendCueLine(string[] lines,string[] cues)
+        {
+            if(cues==null||cues.Length==0) return lines??Array.Empty<string>();
+            string line="Optional cues: "+string.Join(", ",cues)+".";
+            if((lines??Array.Empty<string>()).Any(existing=>string.Equals(existing,line,StringComparison.Ordinal)))
+                return lines;
+            return (lines??Array.Empty<string>()).Concat(new[]{line}).ToArray();
         }
 
         static string IntentFor(string kind)
@@ -308,6 +380,7 @@ namespace TutorStudy
                 case "inputBinding": return "Bindings connect a physical control to an action.";
                 case "parent": return "Parenting keeps a child's movement relative to its parent.";
                 case "inputSystem": return "Gameplay input APIs depend on the active input handling setting.";
+                case "reviewCheckpoint": return "Review confirmation is a learner attestation, not gameplay proof; verify setup, implementation and runtime separately.";
                 default: return "";
             }
         }
