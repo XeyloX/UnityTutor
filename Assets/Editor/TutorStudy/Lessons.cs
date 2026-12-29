@@ -1189,14 +1189,18 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                     TutorAccessibilityUI.TaskPanelBegin(session);
                     if(step.kind=="reviewCheckpoint"){
                         var reviewGuide=TutorLessonGuide.For(pack,progress.index,step);
-                        TutorAccessibilityUI.TaskHeading(session,TutorLearningPanel.ReviewInstruction(pack,step));
+                        var heading=TutorLearningPanel.ReviewInstruction(pack,step);
+                        TutorAccessibilityUI.TaskHeading(session,heading);
+                        var feedback=TutorLearningPanel.Feedback(step,result);
+                        if(feedback!=heading)
+                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Neutral,feedback));
                         if(independent){
                             DrawKeywordCues(session,reviewGuide,step);
                             GUILayout.Space(AccessibilityLayout.TaskPanelSectionGap);
-                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Neutral,TutorLearningPanel.Feedback(step,result)));
+
                             DrawWalkthroughDisclosure(session,reviewGuide,environmentReady);
                         }else{
-                            TutorAccessibilityUI.Status(session,AccessibleStatus.Create(result.passed?AccessibilityTone.Success:AccessibilityTone.Neutral,TutorLearningPanel.Feedback(step,result)));
+
                             DrawWalkthrough(session,reviewGuide,3f);
                         }
                     }
@@ -1239,7 +1243,7 @@ return OptionalInputCheck!=null?OptionalInputCheck(s):Result(false,"Install a su
                             });
                         }
                         else{
-                            TutorAccessibilityUI.Label(session,"After your tutor reviews your work, use Next to open the confirmation.",mini:true,muted:true);
+                            TutorAccessibilityUI.Label(session,"After review, select Next to confirm.",mini:true,muted:true);
                         }
                     }
                 }finally{TutorAccessibilityUI.TaskPanelEnd(session);}

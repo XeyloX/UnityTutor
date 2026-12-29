@@ -380,7 +380,7 @@ namespace TutorStudy
                 case "inputBinding": return "Bindings connect a physical control to an action.";
                 case "parent": return "Parenting keeps a child's movement relative to its parent.";
                 case "inputSystem": return "Gameplay input APIs depend on the active input handling setting.";
-                case "reviewCheckpoint": return "Review confirmation is a learner attestation, not gameplay proof; verify setup, implementation and runtime separately.";
+                case "reviewCheckpoint": return "Confirming a review only records that you discussed your work.";
                 default: return "";
             }
         }
