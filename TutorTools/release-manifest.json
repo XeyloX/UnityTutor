@@ -363,6 +363,14 @@
       "bytes": 599938,
       "sha256": "320780e9450904af81c11c7b9f9ea8717f06cfa933fa891e03130e023ff61bf6",
       "milestone": "Practice modes, task panel and evidence guidance"
+    },
+    {
+      "version": "1.43.0",
+      "commit": "2602bde55ae3a3df0170b1409eb305fa86122844",
+      "archive": "TutorTools/Releases/com.tutorstudy.editor-1.43.0.tgz",
+      "bytes": 606423,
+      "sha256": "a5cd4bb65881523e1dae4f9d50043fcce77851256fce5b79bfe1796a2c36a177",
+      "milestone": "Code assessment, learner feedback and independent practice guidance"
     }
   ]
 }
