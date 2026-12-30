@@ -463,7 +463,7 @@ namespace TutorStudy
                 result.state = "stub"; result.stub = true;
                 string reason = (stubKinds & BodyEvidence.Logging) != 0 ? " (only logging or placeholders)" :
                     (stubKinds & BodyEvidence.Placeholder) != 0 ? " (empty or placeholder code)" : "";
-                result.summary = "Stub implementation in " + MethodNames(emptyRoots) + reason + ". Add the intended behavior.";
+                result.summary = "Found stub code in " + MethodNames(emptyRoots) + reason + ". Add the intended behavior.";
                 if(hasLifecycle && stubKinds == BodyEvidence.Empty)
                     result.summary += " Empty lifecycle methods compile but do not implement behavior.";
             }

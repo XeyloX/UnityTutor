@@ -1,5 +1,11 @@
 # Tutor Study changelog (private development)
 
+## v1.43.0 - Code review and practice guidance
+
+- Flag empty and logging-only methods, and ask for review when source analysis is inconclusive. Static checks cannot prove gameplay behavior.
+- Show the next action for missing scripts, unfinished code, review and Play Mode checks.
+- Tailor optional cues and walkthroughs to the chosen practice mode.
+
 ## v1.42.0 - Guided and independent practice
 
 - Open Lesson library from the Tutor Study window menu. Switching to a library lesson pauses your tutor lesson. Choose Resume tutor lesson to return to the saved step and hint. Each learner can keep one tutor lesson per project.

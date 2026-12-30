@@ -94,13 +94,13 @@ check('regression tests cover owner bug, valid implementation, manual lessons an
   return 'regressions and docs present';
 });
 
-check('package allowlist and release metadata include v1.42 evidence source and docs', () => {
+check('package allowlist and release metadata include v1.43 evidence source and docs', () => {
   const pkg = read('TutorTools/package.mjs');
-  need(/version:'1\.42\.0'/.test(pkg), 'package version not 1.42.0');
+  need(/version:'1\.43\.0'/.test(pkg), 'package version not 1.43.0');
   need(pkg.includes("'TutorTeaching.cs','TutorLessonEvidence.cs'"), 'TutorLessonEvidence missing from package allowlist');
-  need(pkg.includes('# Tutor Study 1.42.0') && pkg.includes('## v1.42.0 practice modes'), 'README release section missing');
-  need(read('TutorTools/tutor-mcp.mjs').includes("const VERSION = '1.42.0';"), 'MCP version not 1.42.0');
-  need(read('CHANGELOG.md').includes('## v1.42.0 -'), 'changelog entry missing');
+  need(pkg.includes('# Tutor Study 1.43.0') && pkg.includes('## v1.43.0 practice modes'), 'README release section missing');
+  need(read('TutorTools/tutor-mcp.mjs').includes("const VERSION = '1.43.0';"), 'MCP version not 1.43.0');
+  need(read('CHANGELOG.md').includes('## v1.43.0 -'), 'changelog entry missing');
   need(read('TutorTools/release-audit.mjs').includes('tutor-lesson-evidence.md') && read('TutorTools/release-audit.mjs').includes('tutor-teaching-guide.md'), 'release docs list missing entries');
   return 'package, MCP, changelog and release audit wired';
 });
